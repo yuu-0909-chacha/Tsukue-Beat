@@ -71,6 +71,8 @@ body.desk #stage{position:fixed;inset:0;height:100dvh;border-radius:0;z-index:20
 .btn.sub{background:var(--ink);color:#1b120c}
 .btn.ghost{background:rgba(247,239,228,.16);min-height:44px;font-size:15px}
 .btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.line{background:none;border:2px solid var(--line);color:var(--ink)}
+.btn.small{min-height:44px;font-size:15px;padding:0 18px;margin-top:16px}
 .sets{display:grid;gap:14px}
 .row{display:grid;gap:4px}
 .row span{display:flex;justify-content:space-between;gap:12px;font-weight:700}
@@ -98,13 +100,14 @@ pre{background:#120b07;border-radius:12px;padding:14px;overflow-x:auto;font-size
       <label class="file">譜面ファイル（JSON）<input type="file" id="fChart" accept=".json,application/json"></label>
     </div>
     <p id="fileMsg" class="note">内蔵の2曲は、ページを開いたときにその場で合成してる自作曲だよ。自分の曲を読み込むと、BPMを推定して譜面を自動で作るよ。</p>
-    <div class="acts"><button type="button" id="btnXR" class="btn main" disabled>MRで遊ぶ</button><button type="button" id="btnDesk" class="btn sub">パソコン・スマホで試す</button></div>
+    <div class="acts"><button type="button" id="btnXR" class="btn main" disabled>MRで遊ぶ</button><button type="button" id="btnDesk" class="btn sub">パソコン・スマホで試す</button><button type="button" id="btnEditor" class="btn line">譜面エディター（PC向け）</button></div>
     <p id="xrStatus" class="note">MRが使えるか確認中…</p>
   </section>
 
   <section class="card">
     <h2>設定</h2>
     <div id="sets" class="sets"></div>
+    <button type="button" id="btnResetPos" class="btn line small">位置と大きさをもとにもどす</button>
   </section>
 
   <section class="card how">
@@ -112,12 +115,13 @@ pre{background:#120b07;border-radius:12px;padding:14px;overflow-x:auto;font-size
     <ol class="steps">
       <li><b>Quest 3で開く</b>このページをGitHub Pagesなどに置いて、Quest 3のブラウザで開くよ。机の前に座って「MRで遊ぶ」を押してね。</li>
       <li><b>机を測る</b>両手を机にぺたっと置いて2秒キープ。指先のあたりが判定ラインになるよ。</li>
-      <li><b>机のボタンで操作</b>メニューは机の上に出るボタンをたたいて操作するよ。最初に「タイミング自動調整」をやっておくのがおすすめ！</li>
+      <li><b>手前のボタンで操作</b>メニューは手前の机の上に出るボタンを、人差し指か中指でたたいて操作するよ。最初に「タイミング自動調整」をやっておくのがおすすめ！盤面の場所や大きさは「位置と大きさ」で動かせるよ。</li>
       <li><b>ノーツは3種類</b>ピンクはたたく、黄色はたたいたまま押さえる、矢印つきのミント色はたたいたあと手をサッと上げる（AIR）だよ。</li>
+      <li><b>譜面を作る</b>パソコンで「譜面エディター」を開くと、自分の曲で譜面が作れるよ。「曲データも入れる」で書き出したファイルなら、Quest 3では「譜面ファイル」から読み込むだけで遊べるよ。</li>
     </ol>
     <details>
       <summary>譜面ファイル（JSON）の書き方</summary>
-      <p class="note">lane は左から0〜15、w は幅（1〜16）。b は拍（offset秒から数える）で、秒で書きたいときは b のかわりに t を使ってね。hold は len（拍）か end（秒）で長さを決めるよ。選んでる曲の譜面が、読み込んだファイルに差し替わるよ。</p>
+      <p class="note">lane は左から0〜15、w は幅（1〜16）。b は拍（offset秒から数える）で、秒で書きたいときは b のかわりに t を使ってね。hold は len（拍）か end（秒）で長さを決めるよ。選んでる曲の譜面が、読み込んだファイルに差し替わるよ。エディターで書き出したファイルもそのまま読み込めて、曲データ入りなら1ファイルで曲ごと追加されるよ。</p>
 <pre>{
   "title": "曲名",
   "bpm": 120,
@@ -132,6 +136,66 @@ pre{background:#120b07;border-radius:12px;padding:14px;overflow-x:auto;font-size
   </section>
 </main>
 
+<style>
+body.editing{overflow:hidden}
+#editor{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#120b07}
+#editor[hidden]{display:none}
+.ebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid #2e2016;font-size:14px}
+.ebar label{display:inline-flex;align-items:center;gap:6px}
+.ebar input[type=number]{width:88px;min-height:36px;border-radius:8px;border:2px solid var(--line);background:#271a11;padding:0 8px;font-size:15px}
+.ebar select{min-height:36px;font-size:15px}
+.ebar input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot)}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:36px;padding:0 12px;border:0;background:none;cursor:pointer;font-weight:700}
+.seg button small{opacity:.6;font-weight:400}
+.seg button[aria-pressed=true]{background:var(--hot);color:#fff}
+.eb{position:relative;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:#271a11;cursor:pointer;font-weight:700;font-size:14px}
+.eb.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+.eb:disabled{opacity:.4;cursor:default}
+.eb input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+#edWrap{position:relative;flex:1;min-height:0}
+#edCv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+#edStatus{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 12px;border-top:1px solid #2e2016;font-size:13px;color:var(--mute)}
+#edMsg{color:var(--sun)}
+#edOutWrap{position:absolute;inset:12% 10%;z-index:2;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#271a11;border:2px solid var(--line)}
+#edOutWrap[hidden]{display:none}
+#edOut{flex:1;min-height:0;font:12px/1.4 ui-monospace,monospace;background:#120b07;color:var(--ink);border:0;border-radius:8px;padding:8px}
+</style>
+<section id="editor" hidden aria-label="譜面エディター">
+  <div class="ebar">
+    <button type="button" class="eb" id="edBack">もどる</button>
+    <select id="edSong" aria-label="編集する曲"></select>
+    <label class="eb">曲を読み込む<input type="file" id="edAudio" accept="audio/*"></label>
+    <label>BPM<input type="number" id="edBpm" step="0.01" min="30" max="400"></label>
+    <label>1拍目<input type="number" id="edOff" step="0.001">秒</label>
+    <button type="button" class="eb" id="edTempo">BPMを自動で合わせる</button>
+    <div class="seg" id="edDiff" role="group" aria-label="むずかしさ"></div>
+  </div>
+  <div class="ebar">
+    <div class="seg" id="edTool" role="group" aria-label="置くノーツ"></div>
+    <label>幅<input type="number" id="edW" min="1" max="16" step="1"></label>
+    <label>スナップ<select id="edSnap"></select></label>
+    <button type="button" class="eb hot" id="edPlay">再生</button>
+    <label>速さ<select id="edRate"><option value="1">1倍</option><option value="0.75">0.75倍</option><option value="0.5">0.5倍</option></select></label>
+    <label><input type="checkbox" id="edMetro">メトロノーム</label>
+    <button type="button" class="eb" id="edUndo">↶ 戻す</button>
+    <button type="button" class="eb" id="edRedo">↷ やり直す</button>
+  </div>
+  <div class="ebar">
+    <button type="button" class="eb" id="edAuto">自動譜面を入れる</button>
+    <button type="button" class="eb" id="edClear">この難しさを全部消す</button>
+    <button type="button" class="eb hot" id="edTest">ここからテストプレイ</button>
+    <button type="button" class="eb" id="edExport">ファイルに書き出す</button>
+    <label><input type="checkbox" id="edWithAudio">曲データも入れる</label>
+    <button type="button" class="eb" id="edCopy">コピー</button>
+    <label class="eb">JSONを読み込む<input type="file" id="edImport" accept=".json,application/json"></label>
+  </div>
+  <div id="edWrap"><canvas id="edCv" aria-label="譜面の編集画面"></canvas>
+    <div id="edOutWrap" hidden><span>この中身をぜんぶ選んでコピーしてね</span><textarea id="edOut" readonly></textarea><button type="button" class="eb" id="edOutClose">閉じる</button></div>
+  </div>
+  <div id="edStatus"><span id="edInfo"></span><span id="edMsg"></span><span>左クリック：置く（横にドラッグで幅、ホールドは上にドラッグで長さ）・右クリック：消す・ホイール：スクロール・Ctrl+ホイール：拡大・Space：再生・1〜4：種類・[ ]：幅・Q/E：スナップ・Ctrl+Z：戻す</span></div>
+</section>
+
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -145,6 +209,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const sleep0 = () => new Promise((r) => setTimeout(r, 0));
 const fmtScore = (v) => Math.round(v).toLocaleString('en-US');
 const fmtMs = (v) => (v > 0 ? '+' : '') + v + 'ms';
+const fmtSide = (v, neg, pos, unit) => (v > 0 ? `${pos} ${v}` : v < 0 ? `${neg} ${-v}` : '0') + unit;
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const store = {
@@ -153,7 +218,7 @@ const store = {
 };
 
 /* ================= settings & constants ================= */
-const S = Object.assign({ speed: 4, judgeMs: 0, visualMs: 0, strict: 1, widthCm: 64, hitSound: false, showTips: true, volume: 0.8, diff: 1, song: 0 }, store.get('settings', {}));
+const S = Object.assign({ speed: 4, judgeMs: 0, visualMs: 0, strict: 1, widthCm: 64, scale: 1, offX: 0, offZ: 0, yaw: 0, hitSound: false, showTips: true, volume: 0.8, diff: 1, song: 0 }, store.get('settings', {}));
 const saveS = () => store.set('settings', S);
 
 const CELLS = 16;
@@ -200,7 +265,7 @@ const AU = {
     if (this.off === null || Math.abs(off - this.off) > 0.08) this.off = off; else this.off += (off - this.off) * 0.03;
     return perfMs / 1000 + this.off;
   },
-  play(buf, when) { this.stop(); const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.master); s.start(when); this.src = s; },
+  play(buf, when, offset = 0) { this.stop(); const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.master); s.start(when, offset); this.src = s; },
   stop() { if (!this.src) return; try { this.src.stop(); } catch (e) { /* already stopped */ } try { this.src.disconnect(); } catch (e) { /* ignore */ } this.src = null; },
   beep(when, freq, len = 0.05, vol = 0.3, type = 'sine') {
     const c = this.ctx; if (!c) return null;
@@ -597,15 +662,15 @@ const onRamp = (o, u, lift = 0) => { o.rotation.x = RAMP_ANG - Math.PI / 2; o.po
 
 const TILES = [
   ['menu', 0, 'prev', '◀ 曲'], ['menu', 0, 'next', '曲 ▶'], ['menu', 0, 'diff', 'むずかしさ'], ['menu', 0, 'start', 'スタート', 1],
-  ['menu', 1, 'slow', 'はやさ −'], ['menu', 1, 'fast', 'はやさ ＋'], ['menu', 1, 'calib', 'タイミング\n自動調整'], ['menu', 1, 'remeasure', '机を\n測りなおす'], ['menu', 1, 'exit', 'おわる'],
+  ['menu', 1, 'slow', 'はやさ −'], ['menu', 1, 'fast', 'はやさ ＋'], ['menu', 1, 'calib', 'タイミング\n自動調整'], ['menu', 1, 'adjust', '位置と\n大きさ'], ['menu', 1, 'remeasure', '机を\n測りなおす'], ['menu', 1, 'exit', 'おわる'],
   ['result', 0, 'retry', 'もう一回', 1], ['result', 0, 'menu', 'メニュー'], ['result', 0, 'fixoff', 'この結果で\nタイミング調整'],
+  ['adjust', 0, 'far', '奥へ'], ['adjust', 0, 'near', '手前へ'], ['adjust', 0, 'left', '左へ'], ['adjust', 0, 'right', '右へ'], ['adjust', 0, 'adjok', 'OK', 1],
+  ['adjust', 1, 'smaller', '小さく'], ['adjust', 1, 'bigger', '大きく'], ['adjust', 1, 'rotl', '左に\n回す'], ['adjust', 1, 'rotr', '右に\n回す'], ['adjust', 1, 'adjreset', 'もとに\nもどす'],
   ['play', 2, 'quit', 'やめる'], ['offset', 2, 'cancel', 'やめる'],
 ];
+function disposeTree(g) { g.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== ARROW) o.geometry.dispose(); if (o.material) { if (o.material.map && !GRADE_TEX.includes(o.material.map)) o.material.map.dispose(); o.material.dispose(); } }); }
 function buildField() {
-  if (PF) {
-    root.remove(PF.g);
-    PF.g.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== ARROW) o.geometry.dispose(); if (o.material) { if (o.material.map && !GRADE_TEX.includes(o.material.map)) o.material.map.dispose(); o.material.dispose(); } });
-  }
+  if (PF) { root.remove(PF.g); root.remove(PF.ui); disposeTree(PF.g); disposeTree(PF.ui); }
   const W = S.widthCm / 100, cw = W / CELLS, g = new THREE.Group();
   PF = { g, W, cw, cells: [], fx: [], labels: [], tiles: [], pool: { tap: [], hold: [], air: [] } };
   root.add(g);
@@ -628,18 +693,28 @@ function buildField() {
   PF.pulse = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.036, 48), mat(0xffd23f, 0)); PF.pulse.rotation.x = -Math.PI / 2; PF.pulse.position.set(0, 0.003, 0); g.add(PF.pulse);
   for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.017, 32), mat(0xffffff, 0)); m.rotation.x = -Math.PI / 2; m.visible = false; g.add(m); PF.fx.push({ m, t0: 0 }); }
   for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.042), mat(0xffffff, 0, { map: GRADE_TEX[0] })); onRamp(m, 0.1, 0.01); m.visible = false; m.renderOrder = 5; g.add(m); PF.labels.push({ m, t0: 0, g: 0, x: 0 }); }
-  const gap = 0.012, td = 0.07, Z = [-0.058, -0.15, 0.09], groups = {};
+  // desk buttons sit on the near side, in front of the hands; they stay put when the board is moved or resized
+  PF.ui = new THREE.Group(); root.add(PF.ui);
+  const UW = 0.62, gap = 0.012, td = 0.07, Z = [0.1, 0.19, 0.1], groups = {};
   for (const d of TILES) (groups[d[0] + d[1]] ||= []).push(d);
   for (const list of Object.values(groups)) {
-    const row = list[0][1], n = list.length, tw = row === 2 ? 0.1 : (BW - gap * (n - 1)) / n;
+    const row = list[0][1], n = list.length, tw = row === 2 ? 0.1 : (UW - gap * (n - 1)) / n;
     list.forEach(([set, , id, label, hot], i) => {
-      const x = row === 2 ? W / 2 + 0.07 : -BW / 2 + tw / 2 + i * (tw + gap), z = Z[row];
-      const p = makePanel(tw, td, 1400); p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.set(x, 0.003, z); p.mesh.renderOrder = 6; p.mesh.visible = false; g.add(p.mesh);
+      const x = row === 2 ? UW / 2 + 0.07 : -UW / 2 + tw / 2 + i * (tw + gap), z = Z[row];
+      const p = makePanel(tw, td, 1400); p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.set(x, 0.003, z); p.mesh.renderOrder = 6; p.mesh.visible = false; PF.ui.add(p.mesh);
       const t = { set, id, label, hot: !!hot, p, x, z, tw, td, flash: 0, hl: -1, text: null, armedQuit: 0 };
       PF.tiles.push(t); drawTile(t, 0);
     });
   }
+  applyFieldTransform();
 }
+// board size / position / turn, relative to where the desk was measured
+const UP = new THREE.Vector3(0, 1, 0), _fv = new THREE.Vector3();
+function applyFieldTransform() {
+  if (!PF) return;
+  PF.g.position.set(S.offX / 100, 0, -S.offZ / 100); PF.g.rotation.set(0, (-S.yaw * Math.PI) / 180, 0); PF.g.scale.setScalar(S.scale); PF.g.updateMatrixWorld(true);
+}
+function toField(x, z) { _fv.set(x - PF.g.position.x, 0, z - PF.g.position.z).applyAxisAngle(UP, -PF.g.rotation.y); return { x: _fv.x / S.scale, z: _fv.z / S.scale }; }
 function drawTile(t, hl) {
   const label = t.text || (t.id === 'diff' ? `むずかしさ\n${DIFFS[S.diff]}` : t.label);
   t.p.draw((c, w, h) => {
@@ -764,7 +839,7 @@ function pill(c, cx, cy, text, col, px) {
 }
 function drawBoard() {
   const st = G.state, s = curSong(), P = G.play, R = P && P.result, O = G.offs;
-  const key = [st, S.song, S.diff, S.speed, S.judgeMs, S.strict, s && s.status, s && s.title, s && s.best[S.diff], s && s.charts && s.charts[S.diff].length, G.msg, O && O.taps.length, O && O.k, R && R.score].join('|');
+  const key = [st, S.song, S.diff, S.speed, S.judgeMs, S.strict, S.offX, S.offZ, S.scale, S.yaw, s && s.status, s && s.title, s && s.best[S.diff], s && s.charts && s.charts[S.diff].length, G.msg, O && O.taps.length, O && O.k, R && R.score].join('|');
   PF.board.draw((c, w, h) => {
     rr(c, 8, 8, w - 16, h - 16, 36); c.fillStyle = 'rgba(26,15,10,.88)'; c.fill(); c.lineWidth = 6; c.strokeStyle = 'rgba(247,239,228,.35)'; c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -776,11 +851,11 @@ function drawBoard() {
       const ready = s && s.status === 'ready', best = s && s.best[S.diff];
       T(!s ? '' : s.status === 'error' ? '曲の準備に失敗しちゃった' : !ready ? '曲を準備中…ちょっと待ってね' : `ノーツ ${s.charts[S.diff].length}　ベスト ${best ? fmtScore(best) + ' ' + rankOf(best) : 'まだなし'}`, h * 0.5, h * 0.052, '#f7efe4', 700);
       T(`はやさ ${S.speed.toFixed(1)}　タイミング ${fmtMs(S.judgeMs)}　判定 ${STRICT[S.strict]}`, h * 0.62, h * 0.045, '#cdb8a0', 700);
-      T(G.msg || '机の上のボタンをたたいて操作してね', h * 0.85, h * 0.045, G.msg ? '#ffd23f' : '#cdb8a0', 700);
+      T(G.msg || '手前のボタンを、人差し指か中指でたたいてね', h * 0.85, h * 0.045, G.msg ? '#ffd23f' : '#cdb8a0', 700);
     } else if (st === 'result' && R) {
       T(`${P.song.title}　${DIFFS[P.diff]}`, h * 0.1, h * 0.05, '#cdb8a0', 700);
       T(fmtScore(R.score), h * 0.27, h * 0.16);
-      T(`${R.rank}${R.ap ? '　ALL PERFECT' : R.fc ? '　FULL COMBO' : ''}${R.isBest ? '　ベスト更新！' : ''}`, h * 0.43, h * 0.06, '#ffd23f');
+      T(`${R.rank}${R.ap ? '　ALL PERFECT' : R.fc ? '　FULL COMBO' : ''}${R.isBest ? '　ベスト更新！' : ''}${R.partial ? '　（途中から）' : ''}`, h * 0.43, h * 0.06, '#ffd23f');
       T(`PERFECT ${P.counts[0]}　GREAT ${P.counts[1]}　GOOD ${P.counts[2]}　MISS ${P.counts[3]}`, h * 0.56, h * 0.045, '#f7efe4', 700);
       T(`最大コンボ ${P.maxCombo}`, h * 0.66, h * 0.045, '#f7efe4', 700);
       const md = Math.round(R.med);
@@ -792,6 +867,12 @@ function drawBoard() {
       T('机をたたいてね（16回）', h * 0.42, h * 0.05, '#f7efe4', 700);
       T(`${clamp(O.k - 3, 0, 16)} / 16`, h * 0.6, h * 0.1, '#ffd23f');
       T(`検出したタップ ${O.taps.length}`, h * 0.77, h * 0.045, '#cdb8a0', 700);
+    } else if (st === 'adjust') {
+      T('位置と大きさ', h * 0.14, h * 0.085);
+      T(`前後 ${fmtSide(S.offZ, '手前へ', '奥へ', 'cm')}　左右 ${fmtSide(S.offX, '左へ', '右へ', 'cm')}`, h * 0.36, h * 0.05);
+      T(`大きさ ${Math.round(S.scale * 100)}%　向き ${fmtSide(S.yaw, '左に', '右に', '°')}`, h * 0.48, h * 0.05);
+      T('手前のボタンで動かしてね', h * 0.66, h * 0.045, '#cdb8a0', 700);
+      T('決まったら「OK」', h * 0.76, h * 0.045, '#cdb8a0', 700);
     }
   }, key);
 }
@@ -844,11 +925,11 @@ function stepProbe(hs, i, x, hRaw, z, t) {
   if (!p.contact && h < TAPP.enter) {
     p.contact = true;
     // a tap = it was lifted a moment ago, it is coming down fast, and it is not the same tap again
-    if (p.armed && t - p.hiT < TAPP.recent && t - p.lastTap > TAPP.refr && (v3 < -TAPP.minV || v2 < -1.7 * TAPP.minV)) {
+    if (p.armed && t - p.hiT < Math.max(TAPP.recent, 2.2 * dt) && t - p.lastTap > TAPP.refr && (v3 < -TAPP.minV || v2 < -1.7 * TAPP.minV)) {
       const fr = clamp((p.h - TAPP.enter) / Math.max(1e-6, p.h - h), 0, 1);
       const tc = p.t + fr * dt + Math.min(TAPP.enter / Math.max(-v, 0.3), 0.03);
       p.armed = false; p.track = true; p.lows = [h]; p.lastTap = tc;
-      emitTap({ perf: tc * 1000, x: lerp(p.x, x, fr), z: lerp(p.z, z, fr), half: hs.rad[i] + 0.006, key: hs.key });
+      emitTap({ perf: tc * 1000, x: lerp(p.x, x, fr), z: lerp(p.z, z, fr), half: hs.rad[i] + 0.006, key: hs.key, probe: i });
     }
   } else if (p.contact && h > TAPP.exit) {
     p.contact = false;
@@ -880,7 +961,7 @@ function contactsList() {
   if (G.mode === 'desk') return [...DESK.contacts.values()];
   if (G.mode !== 'xr' || G.state === 'calib') return [];
   const out = [];
-  for (const h of [HANDS.left, HANDS.right]) if (h.tracked) h.pr.forEach((p, i) => { if (p.contact && p.t !== null && p.z > -0.3 && p.z < 0.2) out.push({ x: p.x, half: h.rad[i] + 0.006 }); });
+  for (const h of [HANDS.left, HANDS.right]) if (h.tracked) h.pr.forEach((p, i) => { if (!p.contact || p.t === null) return; const f = toField(p.x, p.z); if (f.z > -0.3 && f.z < 0.2) out.push({ x: f.x, half: (h.rad[i] + 0.006) / S.scale }); });
   return out;
 }
 
@@ -935,21 +1016,22 @@ function setState(s) {
   if (prev === 'play' && G.play) { releaseAll(G.play); if (s !== 'result') AU.stop(); }
   if (prev === 'offset' && G.offs) for (const o of G.offs.nodes) { try { o.stop(0); } catch (e) { /* already ended */ } }
   G.state = s;
-  const set = { menu: 'menu', result: 'result', play: 'play', offset: 'offset' }[s] || '';
+  const set = { menu: 'menu', result: 'result', play: 'play', offset: 'offset', adjust: 'adjust' }[s] || '';
   for (const t of PF.tiles) { t.p.mesh.visible = t.set === set; if (t.id === 'quit' && t.text) { t.text = null; t.armedQuit = 0; drawTile(t, 0); } }
   if (s === 'attract') setupAttract();
 }
 function toMenu(keepMsg) { if (!keepMsg) G.msg = ''; setState('menu'); }
-function startPlay() {
+function startPlay(from = 0) {
   const s = curSong();
-  if (!s || s.status !== 'ready') { G.msg = s && s.status === 'error' ? 'この曲は準備に失敗しちゃった' : '曲を準備中だよ。ちょっと待ってね'; return; }
+  if (!s || s.status !== 'ready' || !s.buffer) { G.msg = s && s.status === 'error' ? 'この曲は準備に失敗しちゃった' : '曲を準備中だよ。ちょっと待ってね'; return; }
   const chart = s.charts[S.diff];
   if (!chart || !chart.length) { G.msg = 'このむずかしさの譜面がないよ'; return; }
+  const notes = chart.filter((n) => n.t >= from + 0.3).map((n) => ({ ...n, judged: false, grade: -1, obj: null, held: 0, tot: 0, isHeld: false, bodyDone: n.type !== 'hold' }));
+  if (!notes.length) { G.msg = 'ここから先にノーツがないよ'; return; }
   AU.ensure();
-  const notes = chart.map((n) => ({ ...n, judged: false, grade: -1, obj: null, held: 0, tot: 0, isHeld: false, bodyDone: n.type !== 'hold' }));
-  const startCtx = AU.ctx.currentTime + LEAD_IN;
-  AU.play(s.buffer, startCtx);
-  G.play = { song: s, diff: S.diff, notes, holds: notes.filter((n) => n.type === 'hold'), total: notes.reduce((a, n) => a + (n.type === 'hold' ? 2 : 1), 0), startCtx, pts: 0, combo: 0, maxCombo: 0, counts: [0, 0, 0, 0], diffs: [], bursts: {}, spawn: 0, vis: new Set(), mi: 0, lastTj: null, endT: Math.max(...notes.map((n) => n.end || n.t)) + 1, done: false, result: null };
+  const t0 = AU.ctx.currentTime + LEAD_IN;
+  AU.play(s.buffer, t0, from);
+  G.play = { song: s, diff: S.diff, from, notes, holds: notes.filter((n) => n.type === 'hold'), total: notes.reduce((a, n) => a + (n.type === 'hold' ? 2 : 1), 0), startCtx: t0 - from, pts: 0, combo: 0, maxCombo: 0, counts: [0, 0, 0, 0], diffs: [], bursts: {}, spawn: 0, vis: new Set(), mi: 0, lastTj: null, endT: Math.max(...notes.map((n) => n.end || n.t)) + 1, done: false, result: null };
   G.msg = ''; setState('play');
 }
 function addJudge(g, x, d) {
@@ -961,10 +1043,10 @@ function addJudge(g, x, d) {
 }
 function judgeNote(n, g, d) { n.judged = true; n.grade = g; addJudge(g, noteCX(n), d); }
 function judgeTap(ev) {
-  const P = G.play; if (!P || ev.z < -0.35 || ev.z > 0.25) return;
+  const P = G.play; if (!P || ev.fz < -0.35 || ev.fz > 0.25) return;
   const tj = songT(ev.perf) - S.judgeMs / 1000, w = WIN[S.strict];
   let b = P.bursts[ev.key]; if (!b || ev.perf - b.perf > 70) b = P.bursts[ev.key] = { perf: ev.perf, tj, anchor: null };
-  const t0 = b.tj, x0 = ev.x - ev.half, x1 = ev.x + ev.half;
+  const t0 = b.tj, x0 = ev.fx - ev.fhalf, x1 = ev.fx + ev.fhalf;
   let best = null, bd = 1e9;
   for (let k = P.mi; k < P.notes.length; k++) {
     const n = P.notes[k]; if (n.t - t0 > w.ok) break;
@@ -998,7 +1080,7 @@ function autoStep(P, tj) {
   for (let k = P.mi; k < P.notes.length; k++) {
     const n = P.notes[k]; if (n.t > tj) break; if (n.judged) continue;
     const perf = (n.t + S.judgeMs / 1000 + P.startCtx - AU.off) * 1000;
-    if (n.type === 'air') emitAir({ perf, x: noteCX(n), key: 'auto' }); else emitTap({ perf, x: noteCX(n), z: 0, half: 0.004, key: 'auto' + k });
+    if (n.type === 'air') emitAir({ perf, key: 'auto' }); else emitTap({ perf, fx: noteCX(n), fz: 0, fhalf: 0.004, key: 'auto' + k });
   }
   for (const n of P.holds) if (!n.bodyDone && tj >= n.t && tj < n.end + 0.15) AUTO.push({ x: noteCX(n), half: 0.004 });
 }
@@ -1022,16 +1104,15 @@ function updatePlay(perf) {
   }
   updateNotes(P, songT(perf) - S.visualMs / 1000);
   drawCombo(P.combo);
-  drawTop(P.song.title, (1e6 * P.pts) / P.total, clamp(tj / P.endT, 0, 1));
+  drawTop(P.song.title, (1e6 * P.pts) / P.total, clamp((tj - P.from) / (P.endT - P.from), 0, 1));
   if (!P.done && tj > P.endT && P.mi >= P.notes.length && P.holds.every((n) => n.bodyDone)) finishPlay();
 }
 function finishPlay() {
   const P = G.play; P.done = true;
   const score = Math.round((1e6 * P.pts) / Math.max(1, P.total)), key = `best.${P.song.id}.${P.diff}`, prev = store.get(key, 0);
-  const isBest = score > Math.max(prev, P.song.best[P.diff] || 0);
-  if (isBest) store.set(key, score);
-  P.song.best[P.diff] = Math.max(prev, score, P.song.best[P.diff] || 0);
-  P.result = { score, rank: rankOf(score), isBest: isBest && score > 0, fc: P.counts[3] === 0, ap: P.counts[1] + P.counts[2] + P.counts[3] === 0, med: 1000 * median(P.diffs) };
+  const partial = P.from > 0, isBest = !partial && score > Math.max(prev, P.song.best[P.diff] || 0);
+  if (isBest) { store.set(key, score); P.song.best[P.diff] = score; }
+  P.result = { score, rank: rankOf(score), isBest: isBest && score > 0, partial, fc: P.counts[3] === 0, ap: P.counts[1] + P.counts[2] + P.counts[3] === 0, med: 1000 * median(P.diffs) };
   G.msg = ''; setState('result'); renderSongList();
 }
 function startOffsetCalib() {
@@ -1059,7 +1140,8 @@ function updateOffset(perf) {
 function setupAttract() {
   const s = G.songs[0];
   if (!s || !s.charts || !PF) { G.attract = null; return; }
-  const ch = s.charts[1], last = ch[ch.length - 1];
+  const ch = (s.genCharts || s.charts)[1], last = ch && ch[ch.length - 1];
+  if (!last) { G.attract = null; return; }
   G.attract = { notes: ch.map((n) => ({ ...n, judged: false, grade: -1, obj: null, isHeld: false, bodyDone: n.type !== 'hold' })), spawn: 0, vis: new Set(), t0: performance.now() / 1000, len: (last.end || last.t) + 2, combo: 0, mi: 0, title: s.title };
 }
 function updateAttract(perf) {
@@ -1078,14 +1160,22 @@ function updateAttract(perf) {
 
 /* ================= input routing ================= */
 let tapSink = null, lastPress = 0;
+const UI_STATES = new Set(['menu', 'result', 'play', 'offset', 'adjust']);
 function emitTap(ev) {
   if (tapSink) { tapSink(ev); return; }
   const st = G.state;
-  if (st === 'menu' || st === 'result' || st === 'play' || st === 'offset') { const t = tileAt(ev.x, ev.z); if (t) { pressTile(t); return; } }
-  if (st === 'play') judgeTap(ev); else if (st === 'offset') offsetTap(ev);
+  // ev.x/ev.z: desk coordinates (buttons); ev.fx/ev.fz: board coordinates (lanes)
+  if (ev.x != null && UI_STATES.has(st)) {
+    const t = tileAt(ev.x, ev.z);
+    if (t) { if (ev.probe == null || ev.probe === 1 || ev.probe === 2) pressTile(t); return; }
+  }
+  if (st !== 'play' && st !== 'offset') return;
+  if (ev.fx == null) { const f = toField(ev.x, ev.z); ev.fx = f.x; ev.fz = f.z; ev.fhalf = ev.half / S.scale; }
+  if (st === 'play') judgeTap(ev); else offsetTap(ev);
 }
 function emitAir(ev) { if (tapSink) { tapSink({ ...ev, air: true }); return; } if (G.state === 'play') judgeAir(ev); }
 function selectSong(d) { if (!G.songs.length) return; S.song = (S.song + d + G.songs.length) % G.songs.length; saveS(); refreshUI(); }
+function afterAdjust() { saveS(); applyFieldTransform(); syncSettingsUI(); if (G.mode !== 'xr') placeDeskCamera(); }
 function pressTile(t) {
   const now = performance.now(); if (now - lastPress < 350) return; lastPress = now; t.flash = now;
   AU.beep(0, 1200, 0.05, 0.22, 'triangle');
@@ -1094,7 +1184,15 @@ function pressTile(t) {
     case 'prev': selectSong(-1); break;
     case 'next': selectSong(1); break;
     case 'diff': S.diff = (S.diff + 1) % 3; saveS(); refreshUI(); break;
-    case 'start': case 'retry': startPlay(); break;
+    case 'start': startPlay(0); break;
+    case 'retry': startPlay(G.play ? G.play.from : 0); break;
+    case 'adjust': setState('adjust'); break;
+    case 'far': case 'near': S.offZ = clamp(S.offZ + (t.id === 'far' ? 2 : -2), -20, 40); afterAdjust(); break;
+    case 'left': case 'right': S.offX = clamp(S.offX + (t.id === 'right' ? 2 : -2), -30, 30); afterAdjust(); break;
+    case 'smaller': case 'bigger': S.scale = clamp(Math.round((S.scale + (t.id === 'bigger' ? 0.05 : -0.05)) * 100) / 100, 0.6, 1.6); afterAdjust(); break;
+    case 'rotl': case 'rotr': S.yaw = clamp(S.yaw + (t.id === 'rotr' ? 3 : -3), -30, 30); afterAdjust(); break;
+    case 'adjreset': S.offX = S.offZ = S.yaw = 0; S.scale = 1; afterAdjust(); break;
+    case 'adjok': toMenu(); break;
     case 'slow': case 'fast': S.speed = clamp(S.speed + (t.id === 'fast' ? 0.5 : -0.5), 1, 10); saveS(); syncSettingsUI(); break;
     case 'calib': startOffsetCalib(); break;
     case 'remeasure': if (G.mode === 'xr') enterCalibrate(); else G.msg = 'パソコンでは測らなくて大丈夫だよ'; break;
@@ -1117,25 +1215,31 @@ function pressTile(t) {
 /* desk (PC / phone) controls */
 const KEYS = { KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyJ: 4, KeyK: 5, KeyL: 6, Semicolon: 7 };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const DESK_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), RAMP_PLANE = new THREE.Plane().setFromNormalAndCoplanarPoint(RN, new THREE.Vector3());
+const DESK_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), rampPlane = new THREE.Plane(), _rn = new THREE.Vector3(), _ro = new THREE.Vector3();
+// pointer → desk point (for buttons) and board point (for lanes); clicks on the board itself count for its lane
 function ptrToLocal(e, playMode) {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const p = new THREE.Vector3(), hit = ray.ray.intersectPlane(DESK_PLANE, p);
-  if (hit && (!playMode || p.z > -0.02)) return { x: p.x, z: p.z };
-  const q = new THREE.Vector3(); if (playMode && ray.ray.intersectPlane(RAMP_PLANE, q)) return { x: q.x, z: -0.3 };
-  return hit ? { x: p.x, z: p.z } : null;
+  if (hit) { const f = toField(p.x, p.z); if (!playMode || f.z > -0.02) return { x: p.x, z: p.z, fx: f.x, fz: f.z }; }
+  if (playMode) {
+    PF.g.updateMatrixWorld(true); rampPlane.setFromNormalAndCoplanarPoint(_rn.copy(RN).applyQuaternion(PF.g.quaternion), PF.g.getWorldPosition(_ro));
+    const q = new THREE.Vector3(); if (ray.ray.intersectPlane(rampPlane, q)) { const l = PF.g.worldToLocal(q.clone()); return { x: q.x, z: q.z, fx: l.x, fz: -0.3 }; }
+  }
+  if (!hit) return null;
+  const f = toField(p.x, p.z); return { x: p.x, z: p.z, fx: f.x, fz: f.z };
 }
 function onKeyDown(e) {
+  if (edKey(e)) return;
   if (G.mode !== 'desk') return;
   const st = G.state;
-  if (e.code === 'Escape') { if (st === 'menu') leaveDesk(); else toMenu(); e.preventDefault(); return; }
+  if (e.code === 'Escape') { if (st === 'menu' || G.fromEditor) leaveDesk(); else toMenu(); e.preventDefault(); return; }
   if (e.repeat) { if (e.code in KEYS || e.code === 'Space') e.preventDefault(); return; }
-  if (e.code in KEYS) { const x = -PF.W / 2 + ((KEYS[e.code] + 0.5) * PF.W) / 8, half = PF.W / 16; DESK.contacts.set(e.code, { x, half }); emitTap({ perf: e.timeStamp, x, z: 0, half, key: e.code }); e.preventDefault(); return; }
-  if (e.code === 'Space') { emitAir({ perf: e.timeStamp, x: 0, key: 'kb' }); e.preventDefault(); return; }
+  if (e.code in KEYS) { const x = -PF.W / 2 + ((KEYS[e.code] + 0.5) * PF.W) / 8, half = PF.W / 16; DESK.contacts.set(e.code, { x, half }); emitTap({ perf: e.timeStamp, fx: x, fz: 0, fhalf: half, key: e.code }); e.preventDefault(); return; }
+  if (e.code === 'Space') { emitAir({ perf: e.timeStamp, key: 'kb' }); e.preventDefault(); return; }
   if (st === 'menu' || st === 'result') {
-    if (e.code === 'Enter') startPlay();
+    if (e.code === 'Enter') startPlay(st === 'result' && G.play ? G.play.from : 0);
     else if (e.code === 'ArrowLeft' && st === 'menu') selectSong(-1);
     else if (e.code === 'ArrowRight' && st === 'menu') selectSong(1);
     else if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && st === 'menu') { S.diff = (S.diff + (e.code === 'ArrowUp' ? 2 : 1)) % 3; saveS(); refreshUI(); }
@@ -1149,10 +1253,10 @@ function onPtrDown(e) {
   const p = ptrToLocal(e, G.state === 'play'); if (!p) return;
   e.preventDefault(); try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   const key = 'p' + e.pointerId;
-  if (G.state === 'play') DESK.contacts.set(key, { x: p.x, half: 0.03 });
-  emitTap({ perf: e.timeStamp, x: p.x, z: p.z, half: 0.03, key });
+  if (G.state === 'play') DESK.contacts.set(key, { x: p.fx, half: 0.03 / S.scale });
+  emitTap({ perf: e.timeStamp, x: p.x, z: p.z, fx: p.fx, fz: p.fz, fhalf: 0.03 / S.scale, key });
 }
-function onPtrMove(e) { const c = DESK.contacts.get('p' + e.pointerId); if (!c) return; const p = ptrToLocal(e, true); if (p) c.x = p.x; }
+function onPtrMove(e) { const c = DESK.contacts.get('p' + e.pointerId); if (!c) return; const p = ptrToLocal(e, true); if (p) c.x = p.fx; }
 function onPtrUp(e) { DESK.contacts.delete('p' + e.pointerId); }
 
 /* ================= modes ================= */
@@ -1196,7 +1300,10 @@ function onXREnd() {
   resize(); renderSongList();
 }
 function enterDesk() { AU.ensure(); G.mode = 'desk'; document.body.classList.add('desk'); $('hud').hidden = false; resize(); toMenu(); }
-function leaveDesk() { setState('attract'); AU.stop(); G.mode = 'none'; G.play = null; DESK.contacts.clear(); document.body.classList.remove('desk'); $('hud').hidden = true; resize(); renderSongList(); }
+function leaveDesk() {
+  setState('attract'); AU.stop(); G.mode = 'none'; G.play = null; DESK.contacts.clear(); document.body.classList.remove('desk'); $('hud').hidden = true; resize(); renderSongList();
+  if (G.fromEditor) { G.fromEditor = false; openEditor(); }
+}
 
 /* ================= render loop ================= */
 function updateCells() {
@@ -1216,7 +1323,7 @@ function updateDots() {
 function updateVisuals(perf) {
   const st = G.state, now = performance.now();
   PF.g.visible = st !== 'calib'; CP.mesh.visible = st === 'calib';
-  PF.board.mesh.visible = st === 'menu' || st === 'result' || st === 'offset';
+  PF.board.mesh.visible = st === 'menu' || st === 'result' || st === 'offset' || st === 'adjust';
   PF.top.mesh.visible = PF.combo.mesh.visible = st === 'play' || st === 'attract';
   if (PF.board.mesh.visible) drawBoard();
   if (st === 'calib') drawCalibPanel();
@@ -1228,6 +1335,7 @@ function updateVisuals(perf) {
 function loop(stamp, frame) {
   // frame stamps should share performance.now()'s clock; fall back to it if a browser uses another clock
   const time = Math.abs(stamp - performance.now()) < 500 ? stamp : performance.now();
+  if (ED.open && !renderer.xr.isPresenting) return; // the editor covers the stage
   try {
     if (G.mode === 'xr' && frame) {
       const ref = renderer.xr.getReferenceSpace();
@@ -1243,11 +1351,22 @@ function loop(stamp, frame) {
   } catch (err) { console.error(err); }
   renderer.render(scene, camera);
 }
+// frame the whole board and the desk buttons, whatever size/position the board has
 function placeDeskCamera() {
-  const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect), half = Math.max(PF ? PF.W : 0.64, 0.56) / 2 + 0.14;
-  const dir = new THREE.Vector3(0, 0.47, 1.15), base = dir.length(), dist = Math.max(base, (half / Math.tan(hf)) * 1.08);
-  const target = new THREE.Vector3(0, 0.25, -0.25);
-  camera.position.copy(target).addScaledVector(dir.normalize(), dist); camera.lookAt(target);
+  if (!PF || !camera) return;
+  root.updateMatrixWorld(true);
+  const L = PF.W / 2 + 0.03, topY = Math.sin(RAMP_ANG) * RAMP_LEN + 0.11, farZ = -Math.cos(RAMP_ANG) * RAMP_LEN - 0.03, pts = [];
+  for (const x of [-L, L]) for (const [y, z] of [[0, 0.06], [topY, farZ], [0, farZ]]) pts.push(PF.g.localToWorld(new THREE.Vector3(x, y, z)));
+  if (G.mode === 'desk') for (const t of PF.tiles) if (t.set === 'menu' || t.set === 'play') for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(PF.ui.localToWorld(new THREE.Vector3(t.x + (sx * t.tw) / 2, 0, t.z + (sz * t.td) / 2)));
+  const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()), dir = new THREE.Vector3(0, 0.5, 1).normalize(), v = new THREE.Vector3(), up = new THREE.Vector3();
+  const fits = () => pts.every((p) => { v.copy(p).project(camera); return Math.abs(v.x) < 0.94 && v.y > -0.8 && v.y < 0.92; });
+  const fit = () => { let d = 0.5; for (; d < 9; d *= 1.03) { camera.position.copy(c).addScaledVector(dir, d); camera.lookAt(c); camera.updateMatrixWorld(true); if (fits()) break; } return d; };
+  const d = fit();
+  // center the content between the top and bottom margins, then fit again
+  let lo = 9, hi = -9; for (const p of pts) { v.copy(p).project(camera); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+  up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  c.addScaledVector(up, ((lo + hi) / 2 - 0.06) * d * Math.tan((camera.fov * Math.PI) / 360));
+  fit();
 }
 function resize() {
   if (!renderer || renderer.xr.isPresenting) return;
@@ -1280,6 +1399,10 @@ const SETS = [
   { k: 'visualMs', l: '表示タイミング', min: -150, max: 150, step: 1, f: fmtMs, n: '＋にすると、ノーツが判定ラインに届くのが遅れて見えるよ。' },
   { k: 'strict', l: '判定のきびしさ', opts: STRICT },
   { k: 'widthCm', l: 'プレイエリアの幅', min: 40, max: 100, step: 2, f: (v) => v + 'cm' },
+  { k: 'scale', l: '盤面の大きさ', min: 0.6, max: 1.6, step: 0.05, f: (v) => Math.round(v * 100) + '%', n: '板ぜんたいが大きくなるよ（レーンの幅もいっしょに変わるよ）。MRの中の「位置と大きさ」でも動かせるよ。' },
+  { k: 'offZ', l: '前後の位置', min: -20, max: 40, step: 1, f: (v) => fmtSide(v, '手前へ', '奥へ', 'cm') },
+  { k: 'offX', l: '左右の位置', min: -30, max: 30, step: 1, f: (v) => fmtSide(v, '左へ', '右へ', 'cm') },
+  { k: 'yaw', l: '向き', min: -30, max: 30, step: 1, f: (v) => fmtSide(v, '左に', '右に', '°') },
   { k: 'volume', l: '音量', min: 0, max: 1, step: 0.05, f: (v) => Math.round(v * 100) + '%' },
   { k: 'hitSound', l: 'たたいたときに音を鳴らす', check: true },
   { k: 'showTips', l: '指先に点を表示する（MR）', check: true },
@@ -1296,6 +1419,7 @@ function onSetInput(e) {
   if (def.f) $('o_' + k).textContent = def.f(S[k]);
   if (k === 'widthCm' && G.mode === 'none') { if (G.attract) { releaseAll(G.attract); G.attract = null; } buildField(); setState('attract'); placeDeskCamera(); }
   if (k === 'volume' && AU.master) AU.master.gain.value = S.volume;
+  if (k === 'scale' || k === 'offX' || k === 'offZ' || k === 'yaw') { applyFieldTransform(); placeDeskCamera(); }
 }
 function syncSettingsUI() {
   for (const s of SETS) {
@@ -1315,28 +1439,71 @@ function refreshUI() {
   document.querySelectorAll('#diffs button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === S.diff)));
   syncSettingsUI();
 }
+// a song entry for an audio file; charts saved from the editor come back automatically
+async function loadAudioFile(f, say) {
+  say(`「${f.name}」を読み込み中…`);
+  const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer());
+  const an = await analyzeAudio(buf, async (m) => { say(m); await sleep0(); });
+  const tempo = estimateTempo(an.on, an.fps), id = 'user.' + hashStr(f.name + '|' + buf.duration.toFixed(2));
+  let s = G.songs.find((x) => x.id === id);
+  if (!s) {
+    s = { id, title: f.name.replace(/\.[^.]+$/, ''), bpm: tempo.bpm, offset: tempo.ph / an.fps, buffer: buf, file: f, an, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) };
+    s.charts = autoCharts(an, tempo, hashStr(f.name));
+    G.songs.push(s);
+  } else Object.assign(s, { buffer: buf, file: f, an, status: 'ready' });
+  const restored = restoreChartFor(s);
+  s.sub = `BPM ${(+s.bpm).toFixed(1)}・${restored ? '保存した譜面' : '自動譜面'}`;
+  S.song = G.songs.indexOf(s); saveS(); refreshUI();
+  return { s, restored };
+}
+function saveChartFor(s) { store.set('chart.' + s.id, { title: s.title, bpm: s.bpm, offset: s.offset, charts: s.charts }); }
+function restoreChartFor(s) {
+  const d = store.get('chart.' + s.id, null);
+  if (!d || !Array.isArray(d.charts) || d.charts.length !== 3) return false;
+  s.charts = d.charts.map((c) => (Array.isArray(c) ? c : [])); s.ownCharts = false;
+  if (+d.bpm) s.bpm = +d.bpm; if (d.offset != null && isFinite(+d.offset)) s.offset = +d.offset;
+  return true;
+}
+let dlCapP = null;
+const getDownloads = () => (dlCapP ||= window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : Promise.resolve(null));
+const fileToDataURL = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
+// chart JSON from the editor (optionally with the song inside) or hand-written
+async function importChartObj(obj) {
+  let s = null;
+  if (typeof obj.audio === 'string' && obj.audio.startsWith('data:')) {
+    const comma = obj.audio.indexOf(','), mime = obj.audio.slice(5, obj.audio.indexOf(';')) || 'audio/mpeg', bin = atob(obj.audio.slice(comma + 1)), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(u8.buffer.slice(0));
+    const file = new File([u8], `${obj.title || 'song'}.${(mime.split('/')[1] || 'audio').replace('mpeg', 'mp3')}`, { type: mime });
+    const id = String(obj.id || 'user.' + hashStr((obj.title || '') + '|' + buf.duration.toFixed(2)));
+    s = G.songs.find((x) => x.id === id);
+    if (!s) { s = { id, title: String(obj.title || '読み込んだ曲'), bpm: +obj.bpm || 120, offset: 0, charts: [[], [], []], buffer: buf, file, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) }; G.songs.push(s); }
+    else Object.assign(s, { buffer: buf, file, status: 'ready' });
+  } else s = (obj.id && G.songs.find((x) => x.id === obj.id)) || curSong();
+  if (!s) throw new Error('曲がまだないよ');
+  s.charts = parseChartJSON(obj, s.bpm); s.ownCharts = false;
+  if (+obj.bpm) s.bpm = +obj.bpm;
+  if (obj.offset != null && isFinite(+obj.offset)) s.offset = +obj.offset;
+  if (obj.title) s.title = String(obj.title);
+  s.sub = `BPM ${(+s.bpm).toFixed(1)}・譜面ファイル`;
+  saveChartFor(s);
+  S.song = G.songs.indexOf(s); saveS(); refreshUI();
+  return s;
+}
 async function onAudioFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
-  const msg = $('fileMsg'); msg.textContent = `「${f.name}」を読み込み中…`;
+  const msg = $('fileMsg');
   try {
-    const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer());
-    const an = await analyzeAudio(buf, async (s) => { msg.textContent = s; await sleep0(); });
-    const tempo = estimateTempo(an.on, an.fps), charts = autoCharts(an, tempo, hashStr(f.name));
-    const id = 'user.' + hashStr(f.name + '|' + buf.duration.toFixed(2));
-    const song = { id, title: f.name.replace(/\.[^.]+$/, ''), sub: `BPM ${tempo.bpm.toFixed(1)}・自動譜面`, bpm: tempo.bpm, charts, buffer: buf, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) };
-    G.songs.push(song); S.song = G.songs.length - 1; saveS(); refreshUI();
-    msg.textContent = `「${song.title}」を追加したよ！ BPMは ${tempo.bpm.toFixed(1)} くらい。ノーツ数は ${charts.map((c, i) => `${DIFFS[i]} ${c.length}`).join('／')}`;
+    const { s, restored } = await loadAudioFile(f, (m) => { msg.textContent = m; });
+    msg.textContent = restored ? `「${s.title}」を追加したよ！保存してあった譜面を使うね` : `「${s.title}」を追加したよ！ BPMは ${s.bpm.toFixed(1)} くらい。ノーツ数は ${s.charts.map((c, i) => `${DIFFS[i]} ${c.length}`).join('／')}`;
   } catch (err) { console.error(err); msg.textContent = `読み込めなかったよ…（${err && err.message ? err.message : err}）`; }
   e.target.value = '';
 }
 async function onChartFile(e) {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const msg = $('fileMsg');
-  try {
-    const obj = JSON.parse(await f.text()), s = curSong(); if (!s) throw new Error('曲がまだないよ');
-    s.charts = parseChartJSON(obj, s.bpm); if (obj.title) s.title = String(obj.title); s.sub = s.sub.replace(/・.*$/, '・譜面ファイル');
-    refreshUI(); msg.textContent = `「${s.title}」の譜面を差し替えたよ！`;
-  } catch (err) { msg.textContent = `譜面ファイルを読めなかったよ…（${err.message}）`; }
+  try { msg.textContent = '譜面ファイルを読み込み中…'; const s = await importChartObj(JSON.parse(await f.text())); msg.textContent = `「${s.title}」の譜面を読み込んだよ！`; }
+  catch (err) { msg.textContent = `譜面ファイルを読めなかったよ…（${err.message}）`; }
   e.target.value = '';
 }
 function buildUI() {
@@ -1348,6 +1515,10 @@ function buildUI() {
   $('btnXR').addEventListener('click', enterXR);
   $('btnDesk').addEventListener('click', enterDesk);
   $('btnBack').addEventListener('click', leaveDesk);
+  $('btnEditor').addEventListener('click', openEditor);
+  $('btnResetPos').addEventListener('click', () => { S.scale = 1; S.offX = S.offZ = S.yaw = 0; saveS(); syncSettingsUI(); applyFieldTransform(); placeDeskCamera(); });
+  edInit();
+  getDownloads();
   $('fAudio').addEventListener('change', onAudioFile);
   $('fChart').addEventListener('change', onChartFile);
   addEventListener('keydown', onKeyDown); addEventListener('keyup', onKeyUp);
@@ -1357,8 +1528,10 @@ function buildUI() {
 }
 async function prepareBuiltins() {
   for (const def of SONG_DEFS) {
-    const comp = compose(def);
-    G.songs.push({ id: def.id, title: def.title, sub: `BPM ${def.bpm}・内蔵曲`, bpm: def.bpm, comp, def, charts: chartsFromComp(comp, def), buffer: null, status: 'gen', builtin: true, best: [0, 1, 2].map((d) => store.get(`best.${def.id}.${d}`, 0)) });
+    const comp = compose(def), gen = chartsFromComp(comp, def);
+    const s = { id: def.id, title: def.title, sub: `BPM ${def.bpm}・内蔵曲`, bpm: def.bpm, offset: SONG_PAD, comp, def, genCharts: gen, charts: gen.map((c) => c.map((n) => ({ ...n }))), buffer: null, status: 'gen', builtin: true, best: [0, 1, 2].map((d) => store.get(`best.${def.id}.${d}`, 0)) };
+    if (restoreChartFor(s)) s.sub = `BPM ${def.bpm}・内蔵曲（編集した譜面）`;
+    G.songs.push(s);
   }
   refreshUI();
   if (G.state === 'attract') setupAttract();
@@ -1367,7 +1540,314 @@ async function prepareBuiltins() {
     renderSongList();
   }
 }
-const CANVAS_TEXT = TILES.map((t) => t[3]).join('') + '机の高さを測るよ両手を机にぺたっと置いて2秒キープしてねコントローラーを置いて、手を見せてね指先を机にそろえて平らにそのまま動かさないでね…曲BPMノーツベストまだなしはやさタイミング判定やさしいふつうきびしい机の上のボタンをたたいて操作してね最大コンボのずれぴったりおそめはやめピッ音に合わせて回検出したタップ自動調整準備中失敗にしたよ！一回終了デモ0123456789+-ms／/、。（）COMBOEASYNORMALHARDPERFECTGREATGOODMISSALLFULLSABCD更新FirstTapNeonRunner';
+/* ================= chart editor (PC) ================= */
+const SNAPS = [4, 8, 12, 16, 24, 32];
+const TOOLS = [['tap', 'タップ'], ['hold', 'ホールド'], ['air', 'AIR'], ['erase', '消す']];
+const ED = { open: false, song: null, diff: S.diff, tool: 'tap', width: 4, snap: 16, pps: 260, viewT: 0, rate: 1, metro: false, playing: false, src: null, nodes: [], startCtx: 0, startT: 0, schedT: 0, undo: [], redo: [], drag: null, hover: null, dirty: true, saveTimer: 0, clearArm: 0, cv: null, c2: null, W: 1, H: 1 };
+const edChart = () => ED.song.charts[ED.diff];
+const edMsg = (m) => { $('edMsg').textContent = m || ''; };
+function edGeom() { const laneW = clamp(Math.floor((ED.W - 280) / CELLS), 14, 44), left = Math.max(130, Math.round((ED.W - laneW * CELLS) / 2)); return { laneW, left, right: left + laneW * CELLS, y0: ED.H - 70 }; }
+const edY = (t, g) => g.y0 - (t - ED.viewT) * ED.pps;
+const edT = (y, g) => ED.viewT + (g.y0 - y) / ED.pps;
+const edStep = () => 240 / ED.song.bpm / ED.snap; // one measure = 4 beats, split into `snap` parts
+const edSnapT = (t) => { const o = ED.song.offset || 0, st = edStep(); return o + Math.round((t - o) / st) * st; };
+const edLane = (x, g) => clamp(Math.floor((x - g.left) / g.laneW), 0, CELLS - 1);
+const edDur = () => (ED.song && ED.song.buffer ? ED.song.buffer.duration : 600);
+const edNow = () => ED.startT + Math.max(0, AU.now(performance.now()) - ED.startCtx) * ED.rate;
+const r4 = (v) => Math.round(v * 10000) / 10000;
+
+async function openEditor() {
+  ED.open = true; $('editor').hidden = false; document.body.classList.add('editing');
+  edResize(); requestAnimationFrame(edFrame);
+  if (ED.song !== curSong()) await edSetSong(curSong()); else { edSyncSongs(); edSyncUI(); ED.dirty = true; }
+}
+function closeEditor() { edStop(); ED.open = false; $('editor').hidden = true; document.body.classList.remove('editing'); refreshUI(); }
+async function edSetSong(s) {
+  edStop(); Object.assign(ED, { song: s || null, undo: [], redo: [], drag: null, viewT: 0, dirty: true });
+  if (!s) { edSyncSongs(); edSyncUI(); return; }
+  if (!s.ownCharts) { s.charts = s.charts.map((c) => c.map((n) => ({ ...n }))); s.ownCharts = true; } // each difficulty gets its own array
+  if (s.offset == null) s.offset = 0;
+  S.song = G.songs.indexOf(s); saveS(); edSyncSongs(); edSyncUI();
+  if (s.buffer && !s.an) { edMsg('波形を準備中…'); await sleep0(); s.an = await analyzeAudio(s.buffer); edMsg(''); ED.dirty = true; }
+}
+function edSyncSongs() { $('edSong').innerHTML = G.songs.map((x, i) => `<option value="${i}"${x === ED.song ? ' selected' : ''}>${esc(x.title)}</option>`).join(''); }
+function edSyncUI() {
+  if (!ED.open) return;
+  const s = ED.song;
+  if (s && document.activeElement !== $('edBpm')) $('edBpm').value = +(+s.bpm).toFixed(3);
+  if (s && document.activeElement !== $('edOff')) $('edOff').value = +(+(s.offset || 0)).toFixed(3);
+  document.querySelectorAll('#edDiff button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === ED.diff)));
+  document.querySelectorAll('#edTool button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === ED.tool)));
+  $('edW').value = ED.width; $('edSnap').value = ED.snap; $('edRate').value = ED.rate; $('edMetro').checked = ED.metro;
+  $('edPlay').textContent = ED.playing ? '止める' : '再生';
+  $('edUndo').disabled = !ED.undo.length; $('edRedo').disabled = !ED.redo.length;
+  if (s) { const c = edChart(), k = { tap: 0, hold: 0, air: 0 }; c.forEach((n) => k[n.type]++); $('edInfo').textContent = `${DIFFS[ED.diff]}　ノーツ ${c.length}（タップ ${k.tap}・ホールド ${k.hold}・AIR ${k.air}）`; }
+  else $('edInfo').textContent = '';
+}
+// every edit: keep it sorted, redraw, and save on this device a moment later
+function edChanged() {
+  const s = ED.song; edChart().sort((a, b) => a.t - b.t || a.lane - b.lane);
+  ED.dirty = true; edSyncUI();
+  clearTimeout(ED.saveTimer); ED.saveTimer = setTimeout(() => { saveChartFor(s); if (s.builtin) s.sub = `BPM ${s.def.bpm}・内蔵曲（編集した譜面）`; else s.sub = `BPM ${(+s.bpm).toFixed(1)}・保存した譜面`; edMsg('自動保存したよ'); }, 600);
+}
+function edPush() { ED.undo.push({ d: ED.diff, data: JSON.stringify(edChart()) }); if (ED.undo.length > 200) ED.undo.shift(); ED.redo.length = 0; }
+function edUndo() { const u = ED.undo.pop(); if (!u) return; ED.redo.push({ d: u.d, data: JSON.stringify(ED.song.charts[u.d]) }); ED.song.charts[u.d] = JSON.parse(u.data); ED.diff = u.d; edChanged(); }
+function edRedo() { const r = ED.redo.pop(); if (!r) return; ED.undo.push({ d: r.d, data: JSON.stringify(ED.song.charts[r.d]) }); ED.song.charts[r.d] = JSON.parse(r.data); ED.diff = r.d; edChanged(); }
+function edAdd(n) {
+  const c = edChart();
+  for (let i = c.length - 1; i >= 0; i--) { const o = c[i]; if (Math.abs(o.t - n.t) < 0.001 && (o.type === 'air') === (n.type === 'air') && o.lane < n.lane + n.w && n.lane < o.lane + o.w) c.splice(i, 1); }
+  c.push(n);
+}
+function edHit(x, y, g) {
+  const c = edChart(); let best = -1;
+  for (let i = 0; i < c.length; i++) {
+    const n = c[i], x0 = g.left + n.lane * g.laneW, x1 = x0 + n.w * g.laneW; if (x < x0 || x > x1) continue;
+    const yh = edY(n.t, g);
+    if (Math.abs(y - yh) <= 7 || (n.type === 'air' && y < yh && y > yh - 22) || (n.type === 'hold' && y <= yh && y >= edY(n.end, g))) best = i;
+  }
+  return best;
+}
+function edRange(d) {
+  if (d.lane1 === d.lane0) { const w = clamp(ED.width, 1, CELLS); return { lane: clamp(d.lane0 - Math.floor((w - 1) / 2), 0, CELLS - w), w }; }
+  const a = Math.min(d.lane0, d.lane1), b = Math.max(d.lane0, d.lane1); return { lane: a, w: b - a + 1 };
+}
+function edDragNote(d) {
+  const { lane, w } = edRange(d), t = r4(d.t0);
+  if (ED.tool === 'hold' && d.t1 - d.t0 >= edStep() * 0.99) return { t, type: 'hold', lane, w, end: r4(d.t1) };
+  return { t, type: ED.tool === 'air' ? 'air' : 'tap', lane, w };
+}
+const edPos = (e) => { const r = ED.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function edDown(e) {
+  if (!ED.song) return;
+  const p = edPos(e), g = edGeom();
+  if (e.button === 2 || ED.tool === 'erase') { const i = edHit(p.x, p.y, g); if (i >= 0) { edPush(); edChart().splice(i, 1); edChanged(); } e.preventDefault(); return; }
+  if (e.button !== 0) return;
+  if (p.x < g.left - 4 || p.x > g.right + 4) { ED.viewT = clamp(edT(p.y, g), 0, edDur()); ED.dirty = true; if (ED.playing) edPlay(); return; } // outside the lanes: jump there
+  const lane = edLane(p.x, g), t = edSnapT(edT(p.y, g));
+  ED.drag = { lane0: lane, lane1: lane, t0: t, t1: t };
+  try { ED.cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  ED.dirty = true;
+}
+function edMove(e) {
+  if (!ED.song) return;
+  const p = edPos(e), g = edGeom();
+  if (ED.drag) { ED.drag.lane1 = edLane(p.x, g); ED.drag.t1 = edSnapT(edT(p.y, g)); }
+  else ED.hover = p.x >= g.left && p.x <= g.right ? { lane: edLane(p.x, g), t: edSnapT(edT(p.y, g)) } : null;
+  ED.dirty = true;
+}
+function edUp() { const d = ED.drag; if (!d) return; ED.drag = null; edPush(); edAdd(edDragNote(d)); edChanged(); }
+function edWheel(e) {
+  e.preventDefault(); if (!ED.song) return;
+  if (e.ctrlKey || e.metaKey) ED.pps = clamp(ED.pps * Math.exp(-e.deltaY * 0.0015), 60, 1400);
+  else { ED.viewT = clamp(ED.viewT - (e.deltaY / ED.pps) * (e.shiftKey ? 4 : 1), 0, edDur()); if (ED.playing) edPlay(); }
+  ED.dirty = true;
+}
+function edKey(e) {
+  if (!ED.open) return false;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return true; }
+  const k = e.code, ctrl = e.ctrlKey || e.metaKey;
+  if (!ED.song && k !== 'Escape') return true;
+  if (ctrl && k === 'KeyZ') { if (e.shiftKey) edRedo(); else edUndo(); }
+  else if (ctrl && k === 'KeyY') edRedo();
+  else if (ctrl) return true;
+  else if (k === 'Space') edToggle();
+  else if (/^Digit[1-4]$/.test(k)) ED.tool = TOOLS[+k.slice(5) - 1][0];
+  else if (k === 'BracketLeft' || k === 'BracketRight') ED.width = clamp(ED.width + (k === 'BracketRight' ? 1 : -1), 1, CELLS);
+  else if (k === 'KeyQ' || k === 'KeyE') ED.snap = SNAPS[clamp(SNAPS.indexOf(ED.snap) + (k === 'KeyE' ? 1 : -1), 0, SNAPS.length - 1)];
+  else if (k === 'ArrowUp' || k === 'ArrowDown') { ED.viewT = clamp(edSnapT(ED.viewT) + (k === 'ArrowUp' ? 1 : -1) * edStep(), 0, edDur()); if (ED.playing) edPlay(); }
+  else if (k === 'PageUp' || k === 'PageDown') { ED.viewT = clamp(ED.viewT + (k === 'PageUp' ? 1 : -1) * (240 / ED.song.bpm), 0, edDur()); if (ED.playing) edPlay(); }
+  else if (k === 'Home' || k === 'End') { ED.viewT = k === 'Home' ? 0 : edDur(); if (ED.playing) edPlay(); }
+  else if (k === 'Escape') closeEditor();
+  else return true;
+  e.preventDefault(); ED.dirty = true; edSyncUI(); return true;
+}
+// playback with a tick for every note (and an optional metronome), scheduled a little ahead
+function edStop() {
+  if (ED.src) { const src = ED.src; ED.src = null; try { src.stop(); } catch (e) { /* ended */ } try { src.disconnect(); } catch (e) { /* ignore */ } }
+  for (const o of ED.nodes) if (o) { try { o.stop(0); } catch (e) { /* ended */ } }
+  ED.nodes = []; ED.playing = false; edSyncUI();
+}
+function edPlay() {
+  const s = ED.song; if (!s || !s.buffer) { edMsg('曲の音声がまだないよ'); return; }
+  edStop(); AU.ensure();
+  const c = AU.ctx, t0 = clamp(ED.viewT, 0, Math.max(0, s.buffer.duration - 0.05)), when = c.currentTime + 0.08, src = c.createBufferSource();
+  src.buffer = s.buffer; src.playbackRate.value = ED.rate; src.connect(AU.master); src.start(when, t0);
+  src.onended = () => { if (ED.src === src) edStop(); };
+  Object.assign(ED, { src, startCtx: when, startT: t0, schedT: t0 - 0.001, playing: true });
+  edSyncUI();
+}
+function edToggle() { if (ED.playing) edStop(); else edPlay(); }
+function edSchedule(cur) {
+  const s = ED.song, upto = cur + 1.2 * ED.rate; if (upto <= ED.schedT) return;
+  const at = (t) => ED.startCtx + (t - ED.startT) / ED.rate;
+  for (const n of edChart()) if (n.t > ED.schedT && n.t <= upto && n.t >= ED.startT) ED.nodes.push(AU.beep(at(n.t), n.type === 'air' ? 1900 : 1500, 0.035, 0.22, 'triangle'));
+  if (ED.metro) {
+    const spb = 60 / s.bpm;
+    for (let k = Math.ceil((Math.max(ED.schedT, ED.startT) - s.offset) / spb); ; k++) { const bt = s.offset + k * spb; if (bt > upto) break; if (bt > ED.schedT) ED.nodes.push(AU.beep(at(bt), ((k % 4) + 4) % 4 === 0 ? 1046 : 784, 0.03, 0.16)); }
+  }
+  ED.schedT = upto;
+  if (ED.nodes.length > 300) ED.nodes = ED.nodes.slice(-120);
+}
+function edFrame() {
+  if (!ED.open) return;
+  requestAnimationFrame(edFrame);
+  if (ED.playing) { const t = edNow(); ED.viewT = Math.min(t, edDur()); edSchedule(t); ED.dirty = true; if (t > edDur() + 0.2) edStop(); }
+  if (ED.dirty) { ED.dirty = false; edDraw(); }
+}
+function edResize() {
+  if (!ED.cv) return;
+  const r = ED.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+  ED.W = Math.max(1, r.width); ED.H = Math.max(1, r.height); ED.cv.width = Math.round(ED.W * d); ED.cv.height = Math.round(ED.H * d); ED.c2.setTransform(d, 0, 0, d, 0, 0); ED.dirty = true;
+}
+function edPeaks(s) {
+  if (s.peaks || !s.buffer) return s.peaks;
+  const b = s.buffer, R = 400, n = Math.ceil(b.duration * R), a = b.getChannelData(0), c = b.numberOfChannels > 1 ? b.getChannelData(1) : a, per = b.sampleRate / R, pk = new Float32Array(n);
+  let mx = 1e-6;
+  for (let i = 0; i < n; i++) { let m = 0; const e = Math.min(a.length, Math.floor((i + 1) * per)); for (let j = Math.floor(i * per); j < e; j += 2) { const v = Math.abs(a[j] + c[j]) * 0.5; if (v > m) m = v; } pk[i] = m; if (m > mx) mx = m; }
+  for (let i = 0; i < n; i++) pk[i] /= mx;
+  s.peaks = pk; s.peakRate = R; return pk;
+}
+function edNoteDraw(c, n, g, alpha) {
+  const x = g.left + n.lane * g.laneW + 1, w = n.w * g.laneW - 2, yh = edY(n.t, g);
+  c.globalAlpha = alpha;
+  if (n.type === 'hold') { const ye = edY(n.end, g); c.fillStyle = 'rgba(255,210,63,.42)'; c.fillRect(x + w * 0.1, ye, w * 0.8, yh - ye); c.fillStyle = '#ffd23f'; c.fillRect(x + w * 0.1, ye - 2, w * 0.8, 4); }
+  c.fillStyle = n.type === 'air' ? '#3ee6c4' : n.type === 'hold' ? '#ffd23f' : '#ff4f7b'; c.fillRect(x, yh - 5, w, 10);
+  c.fillStyle = '#fff'; c.fillRect(x, yh + 3, w, 2);
+  if (n.type === 'air') { c.fillStyle = '#3ee6c4'; c.beginPath(); c.moveTo(x + w / 2 - 9, yh - 7); c.lineTo(x + w / 2 + 9, yh - 7); c.lineTo(x + w / 2, yh - 20); c.closePath(); c.fill(); }
+  c.globalAlpha = 1;
+}
+function edDraw() {
+  const c = ED.c2, W = ED.W, H = ED.H, s = ED.song;
+  c.fillStyle = '#120b07'; c.fillRect(0, 0, W, H);
+  if (!s) { c.fillStyle = '#cdb8a0'; c.font = `700 16px ${FONT}`; c.textAlign = 'center'; c.fillText('「曲を読み込む」から曲を選んでね', W / 2, H / 2); return; }
+  const g = edGeom(), tMin = edT(H, g), tMax = edT(0, g), spb = 60 / s.bpm, st = edStep();
+  c.fillStyle = '#1f150e'; c.fillRect(g.left, 0, g.right - g.left, H);
+  for (let i = 0; i <= CELLS; i++) { const major = i % 4 === 0; c.fillStyle = major ? 'rgba(247,239,228,.32)' : 'rgba(247,239,228,.08)'; c.fillRect(g.left + i * g.laneW - (major ? 1 : 0), 0, major ? 2 : 1, H); }
+  const pk = edPeaks(s);
+  if (pk) {
+    const wx = g.left - 18, ww = Math.min(100, g.left - 40); c.fillStyle = 'rgba(247,239,228,.3)';
+    for (let y = 0; y < H; y++) {
+      const ta = edT(y + 1, g), tb = edT(y, g); if (tb < 0 || ta > s.buffer.duration) continue;
+      let m = 0; for (let i = Math.max(0, Math.floor(ta * s.peakRate)), e = Math.min(pk.length - 1, Math.ceil(tb * s.peakRate)); i <= e; i++) if (pk[i] > m) m = pk[i];
+      if (m > 0.005) { m = Math.sqrt(m); c.fillRect(wx - m * ww, y, m * ww, 1); }
+    }
+  }
+  if (s.an) {
+    const on = s.an.on, fps = s.an.fps;
+    if (!s.an.max) { let m = 1e-6; for (const v of on) if (v > m) m = v; s.an.max = m; }
+    c.fillStyle = 'rgba(255,79,123,.8)';
+    for (let f = Math.max(0, Math.floor(tMin * fps)), e = Math.min(on.length - 1, Math.ceil(tMax * fps)); f <= e; f++) { const v = on[f] / s.an.max; if (v > 0.12) c.fillRect(g.left - 13, edY(f / fps, g) - 1, 3 + 8 * v, 2); }
+  }
+  const k0 = Math.ceil((tMin - s.offset) / st), k1 = Math.floor((tMax - s.offset) / st);
+  c.textAlign = 'left'; c.font = `700 12px ${FONT}`;
+  if (k1 - k0 < 6000) for (let k = k0; k <= k1; k++) {
+    const t = s.offset + k * st, y = Math.round(edY(t, g)), bp = (k * st) / spb, beat = Math.abs(bp - Math.round(bp)) < 1e-6, bar = beat && ((Math.round(bp) % 4) + 4) % 4 === 0;
+    c.fillStyle = bar ? 'rgba(255,210,63,.6)' : beat ? 'rgba(247,239,228,.25)' : 'rgba(247,239,228,.07)'; c.fillRect(g.left, y - (bar ? 1 : 0), g.right - g.left, bar ? 2 : 1);
+    if (bar) { c.fillStyle = '#ffd23f'; c.fillText(String(Math.round(bp) / 4 + 1), g.right + 8, y + 4); }
+  }
+  for (const n of edChart()) { const yh = edY(n.t, g), ye = n.type === 'hold' ? edY(n.end, g) : yh - 20; if (ye > H + 10 || yh < -10) continue; edNoteDraw(c, n, g, 1); }
+  const pv = ED.drag ? edDragNote(ED.drag) : ED.hover && ED.tool !== 'erase' ? edDragNote({ lane0: ED.hover.lane, lane1: ED.hover.lane, t0: ED.hover.t, t1: ED.hover.t }) : null;
+  if (pv) edNoteDraw(c, pv, g, 0.45);
+  c.fillStyle = '#ff4f7b'; c.fillRect(0, g.y0 - 1, W, 2);
+  const bt = (ED.viewT - s.offset) / spb;
+  c.fillStyle = '#f7efe4'; c.font = `700 13px ${FONT}`; c.textAlign = 'left';
+  c.fillText(`${ED.viewT.toFixed(3)} 秒　${Math.floor(bt / 4) + 1} 小節 ${Math.floor(((bt % 4) + 4) % 4) + 1} 拍`, 10, g.y0 - 8);
+}
+async function edAudioFile(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { const { s, restored } = await loadAudioFile(f, edMsg); await edSetSong(s); edMsg(restored ? '保存してあった譜面を開いたよ！' : `読み込んだよ！BPMは ${s.bpm.toFixed(1)} くらい。自動譜面が入ってるから、直していってもいいし「この難しさを全部消す」で一から作ってもOK`); }
+  catch (err) { edMsg(`読み込めなかったよ…（${err.message}）`); }
+  e.target.value = '';
+}
+async function edImportFile(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { const s = await importChartObj(JSON.parse(await f.text())); ED.song = null; await edSetSong(s); edMsg(`「${s.title}」の譜面を開いたよ！`); }
+  catch (err) { edMsg(`読み込めなかったよ…（${err.message}）`); }
+  e.target.value = '';
+}
+async function edTempo() {
+  const s = ED.song; if (!s || !s.buffer) { edMsg('曲の音声がまだないよ'); return; }
+  if (!s.an) s.an = await analyzeAudio(s.buffer);
+  const tp = estimateTempo(s.an.on, s.an.fps); s.bpm = tp.bpm; s.offset = r4(tp.ph / s.an.fps);
+  edChanged(); edMsg(`BPM ${tp.bpm.toFixed(2)}、1拍目 ${s.offset.toFixed(3)} 秒にしたよ`);
+}
+function edAuto() {
+  const s = ED.song; if (!s) return;
+  const src = s.builtin ? s.genCharts : s.an ? autoCharts(s.an, { bpm: s.bpm, ph: (s.offset || 0) * s.an.fps }, hashStr(s.id)) : null;
+  if (!src) { edMsg('この曲だと自動譜面が作れないよ'); return; }
+  edPush(); s.charts[ED.diff] = src[ED.diff].map((n) => ({ ...n })); edChanged(); edMsg(`${DIFFS[ED.diff]}に自動譜面を入れたよ`);
+}
+function edClear() {
+  if (!ED.song) return;
+  const now = performance.now(), b = $('edClear');
+  if (now - ED.clearArm > 3000) { ED.clearArm = now; b.textContent = 'もう一回押すと消えるよ'; setTimeout(() => { b.textContent = 'この難しさを全部消す'; }, 3000); return; }
+  ED.clearArm = 0; b.textContent = 'この難しさを全部消す';
+  edPush(); ED.song.charts[ED.diff] = []; edChanged(); edMsg(`${DIFFS[ED.diff]}のノーツを全部消したよ（↶で戻せるよ）`);
+}
+function edTest() {
+  const s = ED.song;
+  if (!s || !s.buffer || s.status !== 'ready') { edMsg('曲の音声がまだ準備できてないよ'); return; }
+  if (!edChart().length) { edMsg('ノーツがまだないよ'); return; }
+  const from = ED.viewT > 2 ? ED.viewT - 1.5 : 0;
+  closeEditor(); G.fromEditor = true; S.song = G.songs.indexOf(s); S.diff = ED.diff; saveS();
+  enterDesk(); startPlay(from);
+  if (G.state !== 'play') { G.fromEditor = false; leaveDesk(); openEditor(); edMsg(G.msg || 'テストプレイを始められなかったよ'); }
+}
+async function edExport(copy) {
+  const s = ED.song; if (!s) return;
+  const obj = { format: 'tsukuebeat', version: 1, id: s.id, title: s.title, bpm: r4(+s.bpm), offset: r4(+(s.offset || 0)), charts: {} };
+  DIFFS.forEach((d, i) => { obj.charts[d] = s.charts[i].map((n) => { const o = { t: r4(n.t), type: n.type, lane: n.lane, w: n.w }; if (n.type === 'hold') o.end = r4(n.end); return o; }); });
+  if ($('edWithAudio').checked) {
+    if (s.file) { edMsg('曲データを入れてるよ…'); obj.audio = await fileToDataURL(s.file); }
+    else edMsg('この曲は曲データなしで書き出すよ（内蔵曲はどの端末にも入ってるから大丈夫）');
+  }
+  const text = JSON.stringify(obj), kb = Math.round(text.length / 1024);
+  if (copy) {
+    try { await navigator.clipboard.writeText(text); edMsg(`コピーしたよ（${kb}KB）。テキストファイルに貼りつけて .json で保存してね`); }
+    catch (err) { $('edOut').value = text; $('edOutWrap').hidden = false; $('edOut').select(); edMsg('自動でコピーできなかったから、表示した中身をコピーしてね'); }
+    return;
+  }
+  const filename = `${s.title.replace(/[\\/:*?"<>|]/g, '_')}.tsukue.json`, blob = new Blob([text], { type: 'application/json' });
+  // inside claude.ai the page saves through the viewer; on your own site a normal download link does it
+  const dl = await Promise.race([getDownloads(), new Promise((r) => setTimeout(() => r(undefined), 1500))]);
+  if (dl) {
+    try { await dl.save({ filename, data: blob }); edMsg(`書き出したよ（${kb}KB）`); }
+    catch (err) { edMsg(err && err.code === 'declined' ? '保存をやめたよ' : `保存できなかったよ（${(err && err.code) || err}）。「コピー」も使えるよ`); }
+    return;
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  edMsg(`書き出したよ（${kb}KB）。ダウンロードされないときは「コピー」を使ってね`);
+}
+function edInit() {
+  ED.cv = $('edCv'); ED.c2 = ED.cv.getContext('2d');
+  $('edDiff').innerHTML = DIFFS.map((d, i) => `<button type="button" data-d="${i}">${d}</button>`).join('');
+  $('edTool').innerHTML = TOOLS.map(([id, l], i) => `<button type="button" data-t="${id}">${l}<small> ${i + 1}</small></button>`).join('');
+  $('edSnap').innerHTML = SNAPS.map((n) => `<option value="${n}">1/${n}</option>`).join('');
+  $('edDiff').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ED.diff = +b.dataset.d; ED.dirty = true; edSyncUI(); });
+  $('edTool').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ED.tool = b.dataset.t; edSyncUI(); });
+  $('edSong').addEventListener('change', (e) => edSetSong(G.songs[+e.target.value]));
+  $('edW').addEventListener('change', (e) => { ED.width = clamp(Math.round(+e.target.value || 4), 1, CELLS); edSyncUI(); });
+  $('edSnap').addEventListener('change', (e) => { ED.snap = +e.target.value; ED.dirty = true; });
+  $('edRate').addEventListener('change', (e) => { ED.rate = +e.target.value; if (ED.playing) edPlay(); });
+  $('edMetro').addEventListener('change', (e) => { ED.metro = e.target.checked; if (ED.playing) edPlay(); });
+  $('edBpm').addEventListener('change', (e) => { const v = +e.target.value; if (ED.song && v >= 30 && v <= 400) { ED.song.bpm = v; edChanged(); } else edSyncUI(); });
+  $('edOff').addEventListener('change', (e) => { const v = +e.target.value; if (ED.song && isFinite(v)) { ED.song.offset = v; edChanged(); } else edSyncUI(); });
+  $('edPlay').addEventListener('click', edToggle);
+  $('edUndo').addEventListener('click', edUndo); $('edRedo').addEventListener('click', edRedo);
+  $('edTempo').addEventListener('click', edTempo); $('edAuto').addEventListener('click', edAuto); $('edClear').addEventListener('click', edClear); $('edTest').addEventListener('click', edTest);
+  $('edExport').addEventListener('click', () => edExport(false)); $('edCopy').addEventListener('click', () => edExport(true));
+  $('edImport').addEventListener('change', edImportFile); $('edAudio').addEventListener('change', edAudioFile);
+  $('edBack').addEventListener('click', closeEditor); $('edOutClose').addEventListener('click', () => { $('edOutWrap').hidden = true; });
+  ED.cv.addEventListener('pointerdown', edDown); ED.cv.addEventListener('pointermove', edMove); ED.cv.addEventListener('pointerup', edUp);
+  ED.cv.addEventListener('pointercancel', () => { ED.drag = null; ED.dirty = true; }); ED.cv.addEventListener('pointerleave', () => { ED.hover = null; ED.dirty = true; });
+  ED.cv.addEventListener('contextmenu', (e) => e.preventDefault()); ED.cv.addEventListener('wheel', edWheel, { passive: false });
+  const edRO = new ResizeObserver(edResize); edRO.observe($('edWrap'));
+}
+
+const CANVAS_TEXT = TILES.map((t) => t[3]).join('') + '位置と大きさ前後左右奥へ手前へ右に左に回す向き決まったらOK動かしてね人差し指か中指で途中から机の高さを測るよ両手を机にぺたっと置いて2秒キープしてねコントローラーを置いて、手を見せてね指先を机にそろえて平らにそのまま動かさないでね…曲BPMノーツベストまだなしはやさタイミング判定やさしいふつうきびしい机の上のボタンをたたいて操作してね最大コンボのずれぴったりおそめはやめピッ音に合わせて回検出したタップ自動調整準備中失敗にしたよ！一回終了デモ0123456789+-ms／/、。（）COMBOEASYNORMALHARDPERFECTGREATGOODMISSALLFULLSABCD更新FirstTapNeonRunner';
 function refreshCanvasText() { makeGradeTex(); for (const t of PF.tiles) { t.p.key = null; drawTile(t, 0); } for (const p of [PF.board, PF.top, PF.combo, CP]) p.key = null; }
 
 initGL();
@@ -1375,7 +1855,7 @@ buildUI();
 checkXR().then((ok) => { $('btnXR').disabled = !ok; });
 prepareBuiltins();
 if (document.fonts && document.fonts.load) Promise.all(['700', '800'].map((wt) => document.fonts.load(`${wt} 40px "M PLUS Rounded 1c"`, CANVAS_TEXT))).then(refreshCanvasText).catch(() => {});
-window.__tb = { stopLoop: () => renderer.setAnimationLoop(null), startLoop: () => renderer.setAnimationLoop(loop), G, S, AU, HANDS, root, TAPP, getPF: () => PF, getCamera: () => camera, stepProbe, stepPalm, setTapSink: (f) => { tapSink = f; }, compose, chartsFromComp, synthSong, analyzeAudio, estimateTempo, autoCharts, parseChartJSON, finalize, SONG_DEFS, startPlay, startOffsetCalib, pressTile, setState, enterDesk, leaveDesk, toMenu };
+window.__tb = { ED, openEditor, closeEditor, edSetSong, toField, applyFieldTransform, placeDeskCamera, importChartObj, stopLoop: () => renderer.setAnimationLoop(null), startLoop: () => renderer.setAnimationLoop(loop), G, S, AU, HANDS, root, TAPP, getPF: () => PF, getCamera: () => camera, stepProbe, stepPalm, setTapSink: (f) => { tapSink = f; }, compose, chartsFromComp, synthSong, analyzeAudio, estimateTempo, autoCharts, parseChartJSON, finalize, SONG_DEFS, startPlay, startOffsetCalib, pressTile, setState, enterDesk, leaveDesk, toMenu };
 </script>
 </body>
 </html>
