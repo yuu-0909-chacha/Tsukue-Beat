@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ツクエビート</title>
+<meta name="claude:search" content="机をたたいて遊ぶMRの音ゲー。Quest 3のパススルーとハンドトラッキングで、机の奥に浮かぶ斜めの板を流れ落ちてくるノーツに合わせて本物の机をたたく。チュウニズムのような縦に流れるリズムゲームで、内蔵曲はその場で合成され、自分の曲から譜面を自動生成することもできる。PCやスマホではキーボードやタッチで試せる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b120c;--card:#271a11;--line:#4a3426;--ink:#f7efe4;--mute:#cdb8a0;--hot:#ff4f7b;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"M PLUS Rounded 1c","Zen Kaku Gothic New",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:1180px;margin:0 auto;padding:28px 16px 14px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 28px}
+.top h1{font-size:clamp(38px,6vw,52px)}
+.top p{margin:0;max-width:34em;color:var(--mute)}
+</style>
+<header class="top">
+  <h1>ツクエビート</h1>
+  <p>机をたたいて遊ぶ、Quest 3向けのMR音ゲーだよ。奥に浮かぶ板をノーツが流れ落ちてきたら、本物の机をたたこう！</p>
+</header>
+
+<style>
+.stagewrap{max-width:1180px;margin:0 auto;padding:0 16px}
+#stage{position:relative;height:min(54vh,560px);border-radius:20px;overflow:hidden;background:#120b07}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+body.desk{overflow:hidden}
+body.desk #stage{position:fixed;inset:0;height:100dvh;border-radius:0;z-index:20}
+#hud{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;background:linear-gradient(transparent,rgba(10,6,4,.85));font-size:14px}
+#hud[hidden]{display:none}
+#hud span{color:var(--mute)}
+#hud{pointer-events:none}#hud button{pointer-events:auto}
+</style>
+<div class="stagewrap">
+  <div id="stage">
+    <canvas id="cv" aria-label="ツクエビートのプレイ画面"></canvas>
+    <div id="hud" hidden><button type="button" id="btnBack" class="btn ghost">もどる</button><span>A S D F ／ J K L ; でたたく・Space でAIR・机のボタンはクリックで押せるよ・←→で曲、↑↓でむずかしさ、Enterでスタート、Escでもどる</span></div>
+  </div>
+</div>
+
+<style>
+.grid{max-width:1180px;margin:0 auto;padding:16px 16px 56px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card{background:var(--card);border-radius:20px;padding:20px}
+.card h2{font-size:24px;margin-bottom:14px}
+.songs{display:grid;gap:8px}
+.song{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;text-align:left;padding:12px 16px;min-height:56px;border-radius:14px;border:2px solid transparent;background:#3a281b;cursor:pointer}
+.song b{font-size:18px;overflow-wrap:anywhere}
+.song em{font-style:normal;font-size:14px;color:var(--mute)}
+.song span{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.song.on{border-color:var(--hot);background:#43291f}
+.diffs{display:flex;gap:8px;margin:14px 0}
+.diffs button{flex:1;min-height:46px;border-radius:12px;border:2px solid var(--line);background:none;font-weight:700;cursor:pointer}
+.diffs button[aria-pressed=true]{background:var(--dc);border-color:var(--dc);color:#1b120c}
+.files{display:flex;flex-wrap:wrap;gap:8px}
+.file{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:2px dashed var(--line);cursor:pointer;font-size:15px}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{min-height:50px;padding:0 24px;border-radius:999px;border:0;font-weight:800;font-size:17px;cursor:pointer}
+.btn.main{background:var(--hot);color:#fff}
+.btn.sub{background:var(--ink);color:#1b120c}
+.btn.ghost{background:rgba(247,239,228,.16);min-height:44px;font-size:15px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.sets{display:grid;gap:14px}
+.row{display:grid;gap:4px}
+.row span{display:flex;justify-content:space-between;gap:12px;font-weight:700}
+.row output{color:var(--sun);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
+select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:#3a281b;padding:0 10px;font-size:16px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--hot)}
+.how{grid-column:1/-1}
+.steps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{background:#3a281b;border-radius:16px;padding:16px;counter-increment:s}
+.steps b{display:block;font-size:17px;margin-bottom:4px}
+.steps b::before{content:counter(s) "．";color:var(--hot)}
+details{margin-top:16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+pre{background:#120b07;border-radius:12px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.5}
+</style>
+<main class="grid">
+  <section class="card">
+    <h2>曲をえらぶ</h2>
+    <div id="songs" class="songs"><p class="note">曲を準備中…</p></div>
+    <div id="diffs" class="diffs" role="group" aria-label="むずかしさ"></div>
+    <div class="files">
+      <label class="file">自分の曲を読み込む<input type="file" id="fAudio" accept="audio/*"></label>
+      <label class="file">譜面ファイル（JSON）<input type="file" id="fChart" accept=".json,application/json"></label>
+    </div>
+    <p id="fileMsg" class="note">内蔵の2曲は、ページを開いたときにその場で合成してる自作曲だよ。自分の曲を読み込むと、BPMを推定して譜面を自動で作るよ。</p>
+    <div class="acts"><button type="button" id="btnXR" class="btn main" disabled>MRで遊ぶ</button><button type="button" id="btnDesk" class="btn sub">パソコン・スマホで試す</button></div>
+    <p id="xrStatus" class="note">MRが使えるか確認中…</p>
+  </section>
+
+  <section class="card">
+    <h2>設定</h2>
+    <div id="sets" class="sets"></div>
+  </section>
+
+  <section class="card how">
+    <h2>遊び方</h2>
+    <ol class="steps">
+      <li><b>Quest 3で開く</b>このページをGitHub Pagesなどに置いて、Quest 3のブラウザで開くよ。机の前に座って「MRで遊ぶ」を押してね。</li>
+      <li><b>机を測る</b>両手を机にぺたっと置いて2秒キープ。指先のあたりが判定ラインになるよ。</li>
+      <li><b>机のボタンで操作</b>メニューは机の上に出るボタンをたたいて操作するよ。最初に「タイミング自動調整」をやっておくのがおすすめ！</li>
+      <li><b>ノーツは3種類</b>ピンクはたたく、黄色はたたいたまま押さえる、矢印つきのミント色はたたいたあと手をサッと上げる（AIR）だよ。</li>
+    </ol>
+    <details>
+      <summary>譜面ファイル（JSON）の書き方</summary>
+      <p class="note">lane は左から0〜15、w は幅（1〜16）。b は拍（offset秒から数える）で、秒で書きたいときは b のかわりに t を使ってね。hold は len（拍）か end（秒）で長さを決めるよ。選んでる曲の譜面が、読み込んだファイルに差し替わるよ。</p>
+<pre>{
+  "title": "曲名",
+  "bpm": 120,
+  "offset": 0.5,
+  "notes": [
+    { "b": 0, "type": "tap",  "lane": 0, "w": 4 },
+    { "b": 1, "type": "hold", "lane": 8, "w": 4, "len": 2 },
+    { "b": 4, "type": "air",  "lane": 6, "w": 4 }
+  ]
+}</pre>
+    </details>
+  </section>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= helpers ================= */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const sleep0 = () => new Promise((r) => setTimeout(r, 0));
+const fmtScore = (v) => Math.round(v).toLocaleString('en-US');
+const fmtMs = (v) => (v > 0 ? '+' : '') + v + 'ms';
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tsukuebeat.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('tsukuebeat.' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+};
+
+/* ================= settings & constants ================= */
+const S = Object.assign({ speed: 4, judgeMs: 0, visualMs: 0, strict: 1, widthCm: 64, hitSound: false, showTips: true, volume: 0.8, diff: 1, song: 0 }, store.get('settings', {}));
+const saveS = () => store.set('settings', S);
+
+const CELLS = 16;
+const DIFFS = ['EASY', 'NORMAL', 'HARD'];
+const DIFF_COL = ['#5ee08a', '#ffd23f', '#ff4f7b'];
+const STRICT = ['やさしい', 'ふつう', 'きびしい'];
+const WIN = [{ p: 0.065, g: 0.11, ok: 0.16 }, { p: 0.05, g: 0.09, ok: 0.14 }, { p: 0.035, g: 0.07, ok: 0.11 }];
+const AIRW = { early: 0.14, late: 0.3, pE: 0.08, pL: 0.22 };
+const TAPP = { enter: 0.011, exit: 0.016, arm: 0.017, recent: 0.06, minV: 0.15, refr: 0.08, smooth: 0.7 };
+const AIRP = { trig: 0.12, arm: 0.07, minV: 0.45 };
+const GRADE = ['PERFECT', 'GREAT', 'GOOD', 'MISS'];
+const GRADE_COL = ['#ffd23f', '#ff8fb1', '#9fd8ff', '#9a8f86'];
+const GRADE_W = [1, 0.75, 0.4, 0];
+const NOTE_COL = { tap: 0xff4f7b, hold: 0xffd23f, air: 0x3ee6c4 };
+const LEAD_IN = 2.2, SONG_PAD = 0.3;
+const RAMP_LEN = 0.75, RAMP_ANG = (55 * Math.PI) / 180;
+const RD = new THREE.Vector3(0, Math.sin(RAMP_ANG), -Math.cos(RAMP_ANG)); // up the board
+const RN = new THREE.Vector3(0, Math.cos(RAMP_ANG), Math.sin(RAMP_ANG)); // board normal, toward the player
+const FONT = '"M PLUS Rounded 1c","Zen Kaku Gothic New",system-ui,sans-serif';
+const travel = () => 6 / (S.speed + 1);
+const laneAt = (xn, w) => clamp(Math.round(xn * CELLS - w / 2), 0, CELLS - w);
+const rankOf = (s) => (s >= 990000 ? 'S+' : s >= 950000 ? 'S' : s >= 900000 ? 'A' : s >= 800000 ? 'B' : s >= 700000 ? 'C' : 'D');
+
+const G = { mode: 'none', state: 'attract', songs: [], play: null, attract: null, calib: null, offs: null, msg: '', auto: false };
+
+/* ================= audio ================= */
+const AU = {
+  ctx: null, master: null, src: null, off: null,
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC({ latencyHint: 'interactive' });
+      this.master = this.ctx.createGain(); this.master.gain.value = S.volume; this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    return this.ctx;
+  },
+  // context time that is audible at a performance.now() timestamp
+  now(perfMs) {
+    const c = this.ctx; if (!c) return perfMs / 1000;
+    let off = null;
+    try { const ts = c.getOutputTimestamp ? c.getOutputTimestamp() : null; if (ts && ts.contextTime > 0 && ts.performanceTime > 0) off = ts.contextTime - ts.performanceTime / 1000; } catch (e) { off = null; }
+    if (off === null) off = c.currentTime - (c.outputLatency || c.baseLatency || 0) - performance.now() / 1000;
+    if (this.off === null || Math.abs(off - this.off) > 0.08) this.off = off; else this.off += (off - this.off) * 0.03;
+    return perfMs / 1000 + this.off;
+  },
+  play(buf, when) { this.stop(); const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.master); s.start(when); this.src = s; },
+  stop() { if (!this.src) return; try { this.src.stop(); } catch (e) { /* already stopped */ } try { this.src.disconnect(); } catch (e) { /* ignore */ } this.src = null; },
+  beep(when, freq, len = 0.05, vol = 0.3, type = 'sine') {
+    const c = this.ctx; if (!c) return null;
+    const o = c.createOscillator(), g = c.createGain(), t = Math.max(when, c.currentTime);
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + len + 0.02); return o;
+  },
+};
+
+/* ================= built-in music ================= */
+const DEG = { i: [0, 'm'], III: [3, 'M'], iv: [5, 'm'], v: [7, 'm'], V: [7, 'M'], VI: [8, 'M'], VII: [10, 'M'] };
+const DEG_IDX = { 0: 0, 2: 1, 3: 2, 5: 3, 7: 4, 8: 5, 10: 6 };
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+const mod7 = (d) => ((d % 7) + 7) % 7;
+const degSemi = (d) => Math.floor(d / 7) * 12 + MINOR[mod7(d)];
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const SONG_DEFS = [
+  { id: 'firsttap', title: 'First Tap', bpm: 128, root: 57, seed: 11,
+    form: [['intro', 4, 'i VI III VII'], ['a', 8, 'i VI III VII i VI VII VII'], ['b', 8, 'iv v VI VII iv v VI V'], ['chorus', 8, 'VI VII v i VI VII i i'], ['chorus', 8, 'VI VII v i VI VII V i'], ['outro', 4, 'VI VII i i']] },
+  { id: 'neonrunner', title: 'Neon Runner', bpm: 160, root: 52, seed: 29,
+    form: [['intro', 4, 'i i VI VII'], ['a', 8, 'i VII VI VII i VII VI V'], ['chorus', 8, 'VI VII i i VI VII III V'], ['b', 8, 'iv VI iv V iv VI VII V'], ['chorus', 8, 'VI VII i i VI VII V i'], ['outro', 4, 'VI VII i i']] },
+];
+// lead rhythms: [start, length] in 16th steps over 2 bars
+const RHY = {
+  a: [
+    [[0, 4], [4, 4], [8, 6], [16, 2], [18, 2], [20, 4], [24, 8]],
+    [[0, 2], [2, 2], [4, 4], [8, 4], [12, 4], [16, 6], [24, 4], [28, 4]],
+    [[0, 6], [6, 2], [8, 4], [14, 2], [16, 4], [20, 4], [24, 8]],
+  ],
+  chorus: [
+    [[0, 2], [2, 2], [4, 3], [7, 1], [8, 4], [12, 2], [14, 2], [16, 2], [18, 2], [20, 3], [23, 1], [24, 8]],
+    [[0, 3], [3, 3], [6, 2], [8, 2], [10, 2], [12, 4], [16, 3], [19, 3], [22, 2], [24, 4], [28, 4]],
+    [[0, 2], [2, 1], [3, 1], [4, 2], [6, 2], [8, 4], [12, 4], [16, 2], [18, 2], [20, 2], [22, 2], [24, 6], [30, 2]],
+  ],
+};
+function triad(root, ch) { let b = root + ch[0]; if (b > root + 5) b -= 12; return [b, b + (ch[1] === 'm' ? 3 : 4), b + 7]; }
+function drumBar(ev, name, k, b0, last, into) {
+  const add = (arr, b, v) => arr.push({ b: b0 + b, v });
+  if (k === 0 && name !== 'intro' && name !== 'b') add(ev.crash, 0, name === 'a' ? 0.6 : 1);
+  if (name === 'intro') {
+    for (let i = 0; i < 8; i++) add(ev.hat, i * 0.5, i % 2 ? 0.5 : 0.3);
+    if (k >= 2) { add(ev.kick, 0, 1); add(ev.kick, 2, 0.9); }
+    if (last) for (let i = 0; i < 4; i++) add(ev.snare, 3 + i * 0.25, 0.5 + i * 0.15);
+  } else if (name === 'outro') {
+    if (last) { add(ev.kick, 0, 1); add(ev.crash, 0, 1); return; }
+    add(ev.kick, 0, 1); add(ev.kick, 2, 0.85); add(ev.snare, 1, 0.7); add(ev.snare, 3, 0.7);
+    for (let i = 0; i < 4; i++) add(ev.hat, i + 0.5, 0.4);
+  } else if (name === 'b') {
+    add(ev.kick, 0, 1); add(ev.kick, 2.5, 0.85); add(ev.snare, 2, 0.9);
+    for (let i = 0; i < 16; i++) add(ev.hat, i * 0.25, i % 4 === 2 ? 0.4 : 0.2);
+    if (last) for (let i = 0; i < 16; i++) add(ev.snare, i * 0.25, 0.25 + (0.7 * i) / 15);
+  } else {
+    for (let i = 0; i < 4; i++) add(ev.kick, i, 1);
+    add(ev.snare, 1, 1); add(ev.snare, 3, 1);
+    if (name === 'chorus') { for (let i = 0; i < 4; i++) add(ev.ohat, i + 0.5, 0.5); for (let i = 1; i < 16; i += 2) add(ev.hat, i * 0.25, 0.18); }
+    else for (let i = 0; i < 4; i++) add(ev.hat, i + 0.5, 0.55);
+    if (last && into) for (let i = 1; i < 4; i++) add(ev.snare, 3 + i * 0.25, 0.5 + i * 0.15);
+  }
+}
+function bassBar(ev, name, k, b0, ch, root, fin) {
+  let m = root - 12 + ch[0]; if (m > root - 12 + 6) m -= 12;
+  const B = (b, len, mm, v) => ev.bass.push({ b: b0 + b, len, m: mm, v });
+  if (name === 'intro') { if (k >= 2) B(0, 3.9, m, 0.7); return; }
+  if (name === 'outro') { B(0, fin ? 6 : 3.9, m, 0.8); return; }
+  if (name === 'b') { for (let i = 0; i < 4; i++) B(i, 0.9, i % 2 ? m + 7 : m, 0.85); return; }
+  for (let i = 0; i < 8; i++) { const up = name === 'chorus' ? i % 2 === 1 : i === 3 || i === 7; B(i * 0.5, 0.45, m + (up ? 12 : 0), i % 2 ? 0.75 : 0.95); }
+}
+function arpBar(ev, name, b0, ch, root) {
+  const t = triad(root, ch).map((m) => m + 12), seq = [t[0], t[1], t[2], t[0] + 12, t[2], t[1]], st = name === 'chorus' ? 0.25 : 0.5;
+  for (let i = 0; i * st < 4 - 1e-6; i++) ev.arp.push({ b: b0 + i * st, len: st * 0.9, m: seq[i % 6], v: name === 'chorus' ? 0.5 : 0.65 });
+}
+function contour(r, n, start) {
+  const out = []; let d = start;
+  for (let i = 0; i < n; i++) {
+    if (i) { const x = r(); d += x < 0.3 ? 1 : x < 0.56 ? -1 : x < 0.68 ? 2 : x < 0.8 ? -2 : x < 0.9 ? 0 : r() < 0.5 ? 3 : -3; if (d > 11) d -= 3; if (d < 1) d += 3; }
+    out.push(d);
+  }
+  return out;
+}
+function chordDegs(ch) { const c = DEG_IDX[ch[0]]; return ch[1] === 'M' && ch[0] === 7 ? [c, mod7(c + 4)] : [c, mod7(c + 2), mod7(c + 4)]; }
+function snapChord(d, ch) { const set = chordDegs(ch); let best = d, bd = 99; for (let x = d - 3; x <= d + 3; x++) if (set.includes(mod7(x)) && Math.abs(x - d) < bd) { bd = Math.abs(x - d); best = x; } return best; }
+function leadSection(ev, sec, def, r, motifs) {
+  let mo = motifs[sec.name];
+  if (!mo) {
+    const pats = RHY[sec.name], pick = () => pats[Math.floor(r() * pats.length)];
+    const a = pick(), b = pick(), c = pick();
+    mo = motifs[sec.name] = [{ p: a, c: contour(r, a.length, 4) }, { p: b, c: contour(r, b.length, 5) }, null, { p: c, c: contour(r, c.length, 4) }];
+    mo[2] = mo[0];
+  }
+  for (let ph = 0; ph < 4; ph++) {
+    const { p, c } = mo[ph];
+    for (let i = 0; i < p.length; i++) {
+      const [st, ln] = p[i], kb = ph * 2 + (st >> 4); if (kb >= sec.bars) continue;
+      const ch = sec.ch[kb % sec.ch.length], strong = st % 4 === 0 || ln >= 4, fin = ph === 3 && i === p.length - 1;
+      let d = fin ? snapChord(7, ch) : strong ? snapChord(c[i], ch) : c[i];
+      if (ch[0] === 7 && ch[1] === 'M' && mod7(d) === 6) d -= 1;
+      ev.lead.push({ b: (sec.start + ph * 2) * 4 + st / 4, len: ln / 4, m: def.root + 12 + degSemi(d), v: strong ? 0.9 : 0.75 });
+    }
+  }
+}
+function compose(def) {
+  const r = rng(def.seed), ev = { kick: [], snare: [], hat: [], ohat: [], crash: [], bass: [], pad: [], lead: [], arp: [] };
+  const secs = []; let bar = 0;
+  for (const [name, bars, prog] of def.form) { secs.push({ name, start: bar, bars, ch: prog.split(' ').map((s) => DEG[s]) }); bar += bars; }
+  const motifs = {};
+  secs.forEach((sec, si) => {
+    const next = secs[si + 1];
+    for (let k = 0; k < sec.bars; k++) {
+      const b0 = (sec.start + k) * 4, ch = sec.ch[k % sec.ch.length], last = k === sec.bars - 1, fin = last && !next;
+      drumBar(ev, sec.name, k, b0, last, !!next && (next.name === 'chorus' || next.name === 'b'));
+      bassBar(ev, sec.name, k, b0, ch, def.root, fin);
+      ev.pad.push({ b: b0, len: fin ? 6 : 4, ms: triad(def.root, ch), v: sec.name === 'chorus' ? 0.55 : 0.4 });
+      if (sec.name === 'b' || sec.name === 'chorus') arpBar(ev, sec.name, b0, ch, def.root);
+    }
+    if (sec.name === 'a' || sec.name === 'chorus') leadSection(ev, sec, def, r, motifs);
+  });
+  return { ev, secs, totalBeats: bar * 4 };
+}
+const blep = (t, dt) => { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; };
+function bqc(type, f0, Q, sr) {
+  const w = (2 * Math.PI * Math.min(f0, sr * 0.45)) / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * Q);
+  let b0, b1, b2;
+  if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; } else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; } else { b0 = al; b1 = 0; b2 = -al; }
+  const a0 = 1 + al; return [b0 / a0, b1 / a0, b2 / a0, (-2 * cs) / a0, (1 - al) / a0];
+}
+// renders the composed song sample by sample (much faster than a huge Web Audio graph)
+async function synthSong(comp, def) {
+  const sr = 44100, spb = 60 / def.bpm, N = Math.ceil((SONG_PAD + comp.totalBeats * spb + 3) * sr);
+  const mix = new Float32Array(N), send = new Float32Array(N), ev = comp.ev, nr = rng(5);
+  const S0 = (b) => Math.round((SONG_PAD + b * spb) * sr);
+  const K = (sec) => Math.exp(-9.21 / Math.max(1, sec * sr)); // per-sample decay: 1 → 1/10000 over sec
+  const noise = new Float32Array(sr); { const q = rng(99); for (let i = 0; i < sr; i++) noise[i] = q() * 2 - 1; }
+  const noiseHit = (s0, len, hp, peak, dec) => {
+    const [b0, b1, b2, a1, a2] = bqc('hp', hp, 0.707, sr), n = Math.min(Math.round(len * sr), N - s0), att = Math.round(0.002 * sr), k = K(dec);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, a = 0, j = Math.floor(nr() * sr);
+    for (let i = 0; i < n; i++, j++) { if (j >= sr) j = 0; const x = noise[j], y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; a = i < att ? (peak * i) / att : i === att ? peak : a * k; mix[s0 + i] += y * a; }
+  };
+  const drop = (s0, len, f0, f1, fall, peak, dec, tri) => {
+    const n = Math.min(Math.round(len * sr), N - s0), att = Math.round(0.003 * sr), k = K(dec), fe = Math.round(fall * sr), fr = Math.pow(f1 / f0, 1 / fe);
+    let f = f0, ph = 0, a = 0;
+    for (let i = 0; i < n; i++) { if (i < fe) f *= fr; ph += f / sr; if (ph >= 1) ph -= 1; a = i < att ? (peak * i) / att : i === att ? peak : a * k; mix[s0 + i] += (tri ? 4 * Math.abs(ph - 0.5) - 1 : Math.sin(6.283185307 * ph)) * a; }
+  };
+  for (const e of ev.kick) drop(S0(e.b), 0.4, 150, 42, 0.13, 0.95 * e.v, 0.34, false);
+  for (const e of ev.snare) { const s0 = S0(e.b); noiseHit(s0, 0.22, 1100, 0.5 * e.v, 0.19); drop(s0, 0.14, 230, 150, 0.07, 0.3 * e.v, 0.1, true); }
+  for (const e of ev.hat) noiseHit(S0(e.b), 0.07, 7000, 0.13 * e.v, 0.045);
+  for (const e of ev.ohat) noiseHit(S0(e.b), 0.3, 7000, 0.16 * e.v, 0.26);
+  for (const e of ev.crash) noiseHit(S0(e.b), 1.8, 4200, 0.22 * e.v, 1.6);
+  await sleep0();
+  for (const e of ev.bass) {
+    const s0 = S0(e.b), len = e.len * spb, n = Math.min(Math.round((len + 0.02) * sr), N - s0), dt = mtof(e.m) / sr;
+    const sw = Math.max(1, Math.round(Math.min(len, 0.3) * sr)), hold = Math.round(len * 0.85 * sr), end = Math.round(len * sr), att = Math.round(0.006 * sr), peak = 0.32 * e.v, k = K(Math.max(0.005, len * 0.15));
+    let ph = 0, a = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, c = null;
+    for (let i = 0; i < n; i++) {
+      if ((i & 15) === 0) c = bqc('lp', i < sw ? 1000 * Math.pow(0.24, i / sw) : 240, 5, sr);
+      ph += dt; if (ph >= 1) ph -= 1;
+      const x = 2 * ph - 1 - blep(ph, dt), y = c[0] * x + c[1] * x1 + c[2] * x2 - c[3] * y1 - c[4] * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+      a = i < att ? (peak * i) / att : i < hold ? peak : i < end ? a * k : a * 0.995;
+      mix[s0 + i] += y * a;
+    }
+  }
+  await sleep0();
+  const ph6 = new Float64Array(6), dt6 = new Float64Array(6);
+  for (const e of ev.pad) {
+    const s0 = S0(e.b), len = e.len * spb, n = Math.min(Math.round((len + 0.35) * sr), N - s0), [b0, b1, b2, a1, a2] = bqc('lp', 1300, 0.707, sr);
+    let m = 0; for (const mm of e.ms) for (const det of [-8, 8]) { ph6[m] = nr(); dt6[m] = (mtof(mm) * Math.pow(2, det / 1200)) / sr; m++; }
+    const att = Math.round(0.12 * sr), rel = Math.round((len - 0.05) * sr), peak = 0.06 * e.v, k = K(0.3);
+    let a = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < n; i++) {
+      let x = 0; for (let q = 0; q < m; q++) { let p = ph6[q] + dt6[q]; if (p >= 1) p -= 1; ph6[q] = p; x += 2 * p - 1 - blep(p, dt6[q]); }
+      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+      a = i < att ? (peak * i) / att : i < rel ? peak : a * k;
+      mix[s0 + i] += y * a;
+    }
+    if (Math.round(e.b) % 16 === 0) await sleep0();
+  }
+  for (const e of ev.lead) {
+    const s0 = S0(e.b), len = Math.max(0.07, e.len * spb * 0.92), n = Math.min(Math.round((len + 0.08) * sr), N - s0), dt = mtof(e.m) / sr, dt2 = dt * Math.pow(2, 6 / 1200);
+    const [b0, b1, b2, a1, a2] = bqc('lp', 3400, 1.5, sr), att = Math.round(0.006 * sr), dk = Math.max(att + 1, Math.round(Math.min(0.1, len * 0.6) * sr)), sus = Math.round(len * sr), peak = 0.15 * e.v, lo = 0.1 * e.v, k = K(0.06);
+    let p1 = 0, p2 = 0, a = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < n; i++) {
+      p1 += dt; if (p1 >= 1) p1 -= 1; p2 += dt2; if (p2 >= 1) p2 -= 1;
+      let p1b = p1 + 0.5; if (p1b >= 1) p1b -= 1;
+      const x = (p1 < 0.5 ? 1 : -1) + blep(p1, dt) - blep(p1b, dt) + 0.6 * (2 * p2 - 1 - blep(p2, dt2));
+      const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+      a = i < att ? (peak * i) / att : i < dk ? peak + ((lo - peak) * (i - att)) / (dk - att) : i < sus ? lo : a * k;
+      mix[s0 + i] += y * a; send[s0 + i] += y * a;
+    }
+  }
+  for (const e of ev.arp) drop(S0(e.b), 0.22, mtof(e.m), mtof(e.m), 0.001, 0.1 * e.v, 0.16, true);
+  await sleep0();
+  const D = Math.round(spb * 0.75 * sr), Wd = Math.round(0.012 * sr), dl = new Float32Array(N);
+  for (let i = D; i < N; i++) dl[i] = send[i - D] + 0.3 * dl[i - D];
+  const L = new Float32Array(N), R = new Float32Array(N); let pk = 1e-6;
+  for (let i = 0; i < N; i++) { const l = mix[i] + 0.22 * dl[i], r = mix[i] + 0.22 * (i >= Wd ? dl[i - Wd] : 0); L[i] = l; R[i] = r; const m = Math.max(Math.abs(l), Math.abs(r)); if (m > pk) pk = m; }
+  const g = 1 / pk, tn = Math.tanh(1.4);
+  for (let i = 0; i < N; i++) { L[i] = (0.9 * Math.tanh(1.4 * g * L[i])) / tn; R[i] = (0.9 * Math.tanh(1.4 * g * R[i])) / tn; }
+  const buf = new AudioBuffer({ length: N, numberOfChannels: 2, sampleRate: sr });
+  buf.copyToChannel(L, 0); buf.copyToChannel(R, 1);
+  return buf;
+}
+
+/* ================= charts ================= */
+function finalize(notes) {
+  notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  const out = [];
+  for (const n of notes) {
+    if (out.some((o) => Math.abs(o.t - n.t) < 0.02 && (o.type === 'air') === (n.type === 'air') && o.lane < n.lane + n.w && n.lane < o.lane + o.w)) continue;
+    out.push(n);
+  }
+  const side = (n) => (n.lane + n.w / 2 < CELLS / 2 ? 0 : 1), mirror = (n) => { n.lane = CELLS - n.lane - n.w; };
+  let prev = null; const holds = [];
+  for (const n of out) {
+    if (n.type === 'air') continue;
+    const act = holds.filter((h) => h.t < n.t - 0.01 && h.end > n.t - 0.01);
+    if (act.length) {
+      if (act.length > 1 || n.w >= 12) { n.drop = true; continue; }
+      if (side(n) === side(act[0])) mirror(n);
+    } else if (prev && n.t - prev.t > 0.02 && n.t - prev.t < 0.17 && n.w < 12 && side(n) === side(prev)) mirror(n);
+    if (n.type === 'hold') holds.push(n);
+    prev = n;
+  }
+  let lastAir = -9;
+  return out.filter((n) => !n.drop).filter((n) => { if (n.type !== 'air') return true; if (n.t - lastAir < 0.5) return false; lastAir = n.t; return true; }).map(({ drop, s, ...n }) => n);
+}
+function chartsFromComp(comp, def) {
+  const spb = 60 / def.bpm, T = (b) => SONG_PAD + b * spb, leads = comp.ev.lead;
+  const lo = Math.min(...leads.map((e) => e.m)), hi = Math.max(...leads.map((e) => e.m));
+  const px = (m, w) => laneAt(0.1 + (0.8 * (m - lo)) / Math.max(1, hi - lo), w);
+  const out = [[], [], []];
+  const add = (d, b, type, lane, w, endB) => { const n = { t: T(b), type, lane, w }; if (type === 'hold') n.end = T(endB); out[d].push(n); };
+  for (const s of comp.secs) {
+    const b0 = s.start * 4, nb = s.bars * 4; let side = 0; const alt = () => (side ^= 1);
+    if (s.name === 'intro') {
+      for (let b = 8; b < nb; b += 2) add(0, b0 + b, 'tap', alt() ? 9 : 2, 5);
+      side = 0; for (let b = 8; b < nb; b++) add(1, b0 + b, 'tap', alt() ? 9 : 3, 4);
+      side = 0; for (let b = 0; b < nb; b += b < 8 ? 1 : 0.5) add(2, b0 + b, 'tap', alt() ? 10 : 3, 3);
+    } else if (s.name === 'outro') {
+      for (let k = 0; k < s.bars; k++) {
+        const b = b0 + k * 4;
+        if (k === s.bars - 1) { for (let d = 0; d < 3; d++) { add(d, b, 'tap', 1, 14); add(d, b, 'air', 4, 8); } }
+        else { add(0, b, 'tap', k % 2 ? 9 : 2, 5); add(1, b, 'tap', 2, 5); add(1, b + 2, 'tap', 9, 5); for (let i = 0; i < 4; i++) add(2, b + i, 'tap', i % 2 ? 10 : 3, 3); }
+      }
+    } else if (s.name === 'b') {
+      for (let b = 0; b < nb; b++) if (b % 2 === 0 || b >= nb - 4) add(0, b0 + b, 'tap', alt() ? 9 : 2, 5);
+      const stair = [1, 4, 7, 10, 11, 8, 5, 2];
+      for (let b = 0; b < nb - 4; b++) add(1, b0 + b, 'tap', stair[b % 8], 4);
+      side = 0; for (let b = nb - 4; b < nb; b += 0.5) add(1, b0 + b, 'tap', alt() ? 10 : 2, 4);
+      for (let b = 0; b < nb - 4; b += 0.5) add(2, b0 + b, 'tap', stair[(b * 2) % 8], 3);
+      side = 0; for (let b = nb - 4; b < nb; b += 0.25) add(2, b0 + b, 'tap', alt() ? 11 : 2, 3);
+    } else {
+      const L = leads.filter((e) => e.b >= b0 && e.b < b0 + nb);
+      for (let b = 0; b < nb; b++) {
+        if (s.name === 'chorus' && b === nb - 4) { add(0, b0 + b, 'hold', 4, 8, b0 + b + 2); continue; }
+        if (s.name === 'chorus' && (b === nb - 3 || b === nb - 2)) continue;
+        if (b === 0) add(0, b0, 'tap', 3, 10); else add(0, b0 + b, 'tap', alt() ? 9 : 2, 5);
+      }
+      if (s.name === 'chorus') add(0, b0 + nb - 1, 'air', 4, 8);
+      let lastB = -9;
+      for (const e of L) {
+        if (Math.abs(e.b * 2 - Math.round(e.b * 2)) > 1e-6 || e.b - lastB < 0.5 - 1e-6) continue;
+        const lane = px(e.m, 4);
+        if (e.len >= 1.5) add(1, e.b, 'hold', lane, 4, e.b + e.len - 0.25); else add(1, e.b, 'tap', lane, 4);
+        lastB = e.b;
+      }
+      if (s.name === 'chorus') { add(1, b0, 'tap', 1, 14); add(1, b0 + nb - 1, 'air', 4, 8); }
+      for (const e of L) { const lane = px(e.m, 3); if (e.len >= 1) add(2, e.b, 'hold', lane, 3, e.b + e.len - 0.25); else add(2, e.b, 'tap', lane, 3); }
+      for (let b = 0; b < nb; b++) if (!L.some((e) => Math.abs(e.b - (b0 + b)) < 0.3)) add(2, b0 + b, 'tap', alt() ? 10 : 2, 4);
+      if (s.name === 'chorus') { add(2, b0, 'air', 4, 8); add(2, b0 + nb - 1, 'air', 4, 8); }
+    }
+  }
+  return out.map((c) => finalize(c));
+}
+
+/* ================= your own song → chart ================= */
+function biquad(x, type, f0, Q, sr) {
+  const [b0, b1, b2, a1, a2] = bqc(type, f0, Q, sr), y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const xi = x[i], yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; y[i] = yi; x2 = x1; x1 = xi; y2 = y1; y1 = yi; }
+  return y;
+}
+async function analyzeAudio(buf, step) {
+  const sr0 = buf.sampleRate, D = sr0 > 30000 ? 2 : 1, sr = sr0 / D;
+  const c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : c0;
+  const n = Math.floor(c0.length / D), x = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < D; k++) s += c0[i * D + k] + c1[i * D + k]; x[i] = s / (2 * D); }
+  const hop = Math.round(sr / 100), F = Math.floor(n / hop), flux = [];
+  for (const [ty, f0, q] of [['lp', 160, 0.707], ['bp', 1400, 0.9], ['hp', 5500, 0.707]]) {
+    if (step) await step(`曲を解析中…（${flux.length + 1}/4）`);
+    const y = biquad(x, ty, f0, q, sr), fl = new Float32Array(F); let prev = 0;
+    for (let f = 0; f < F; f++) { let e = 0; const o = f * hop; for (let i = 0; i < hop; i++) { const v = y[o + i]; e += v * v; } const le = Math.log(1e-5 + e / hop); fl[f] = f && le > prev ? le - prev : 0; prev = le; }
+    flux.push(fl);
+  }
+  if (step) await step('曲を解析中…（4/4）');
+  const env = new Float32Array(F), cs = new Float64Array(F + 1), on = new Float32Array(F);
+  for (let f = 0; f < F; f++) { env[f] = flux[0][f] + 0.8 * flux[1][f] + 0.5 * flux[2][f]; cs[f + 1] = cs[f] + env[f]; }
+  for (let f = 0; f < F; f++) { const a = Math.max(0, f - 8), b = Math.min(F, f + 9); on[f] = Math.max(0, env[f] - (cs[b] - cs[a]) / (b - a)); }
+  return { fps: sr / hop, on, flux, dur: buf.duration };
+}
+function estimateTempo(on, fps) {
+  const F = on.length;
+  const at = (x) => { const i = Math.floor(x); if (i < 0 || i + 1 >= F) return 0; const f = x - i; return on[i] * (1 - f) + on[i + 1] * f; };
+  const score = (bpm, phStep) => {
+    const p = (fps * 60) / bpm; let best = -1, bph = 0;
+    for (let ph = 0; ph < p; ph += phStep) { let s = 0, c = 0; for (let x = ph; x < F - 1; x += p) { s += at(x) + 0.5 * at(x + p / 2); c++; } const v = s / Math.max(1, c); if (v > best) { best = v; bph = ph; } }
+    return { v: best, ph: bph };
+  };
+  const prior = (bpm) => Math.exp(-(Math.log2(bpm / 125) ** 2) / 0.5);
+  let best = { bpm: 120, v: -1, ph: 0 };
+  for (let bpm = 70; bpm <= 190; bpm += 0.5) { const r = score(bpm, 1), v = r.v * prior(bpm); if (v > best.v) best = { bpm, v, ph: r.ph }; }
+  let fine = best;
+  for (let bpm = best.bpm - 0.6; bpm <= best.bpm + 0.6; bpm += 0.02) { const r = score(bpm, 0.25), v = r.v * prior(bpm); if (v > fine.v) fine = { bpm, v, ph: r.ph }; }
+  let bpm = fine.bpm, ph = fine.ph;
+  if (Math.abs(bpm - Math.round(bpm)) < 0.08) { bpm = Math.round(bpm); ph = score(bpm, 0.25).ph; }
+  return { bpm, ph };
+}
+function autoCharts(an, tempo, seed) {
+  const { on, flux, fps, dur } = an, F = on.length, spb = 60 / tempo.bpm, t0 = tempo.ph / fps, r = rng(seed);
+  const near = (t) => { const c = Math.round(t * fps); let m = 0; for (let i = c - 3; i <= c + 3; i++) if (i >= 0 && i < F && on[i] > m) m = on[i]; return m; };
+  const band = (t) => { const c = Math.round(t * fps); let a = 0, b = 0, h = 0; for (let i = c - 2; i <= c + 2; i++) if (i >= 0 && i < F) { a += flux[0][i]; b += flux[1][i]; h += flux[2][i]; } return (h - a) / (a + b + h + 1e-9); };
+  const SUB = [1, 2, 4], RATE = [1.1, 2.1, 3.4], WID = [6, 4, 3];
+  return SUB.map((sub, d) => {
+    const st = spb / sub, pts = [];
+    for (let k = Math.ceil((1.2 - t0) / st); ; k++) { const t = t0 + k * st; if (t > dur - 1) break; const pos = ((k % sub) + sub) % sub, s = near(t); pts.push({ t, s, sc: s * (pos === 0 ? 1.3 : pos * 2 === sub ? 1.05 : 0.85) }); }
+    const target = Math.max(8, Math.round(RATE[d] * (dur - 2.2))), sorted = pts.map((p) => p.sc).sort((a, b) => b - a), thr = sorted[Math.min(sorted.length - 1, target)] || 0;
+    const notes = []; let lastSide = 1, prevT = -9;
+    for (const p of pts) {
+      if (!(p.sc > thr && p.s > 0)) continue;
+      const w = d === 2 && r() < 0.3 ? 5 : WID[d];
+      let xn = 0.5 + 0.5 * band(p.t) + (r() - 0.5) * 0.4;
+      if (p.t - prevT < 0.3) xn = lastSide ? 0.1 + r() * 0.3 : 0.6 + r() * 0.3;
+      const lane = laneAt(clamp(xn, 0.06, 0.94), w);
+      notes.push({ t: p.t, type: 'tap', lane, w, s: p.s }); lastSide = lane + w / 2 < CELLS / 2 ? 0 : 1; prevT = p.t;
+    }
+    if (d > 0) for (let i = 0; i < notes.length - 1; i++) { const gap = notes[i + 1].t - notes[i].t; if (gap >= spb * 1.5 && r() < 0.45) { notes[i].type = 'hold'; notes[i].end = notes[i].t + Math.min(gap - spb * 0.5, spb * 4); } }
+    const airs = [];
+    for (const n of [...notes].sort((a, b) => b.s - a.s).slice(0, Math.ceil(notes.length * 0.03))) if (n.type === 'tap' && airs.every((a) => Math.abs(a.t - n.t) > spb * 16)) airs.push({ t: n.t, type: 'air', lane: n.lane, w: n.w });
+    return finalize(notes.concat(airs));
+  });
+}
+function parseChartJSON(obj, bpm0) {
+  const bpm = +obj.bpm || bpm0 || 120, off = +obj.offset || 0, spb = 60 / bpm;
+  const conv = (n) => {
+    const type = ['tap', 'hold', 'air'].includes(n.type) ? n.type : 'tap', w = clamp(Math.round(+n.w || 4), 1, CELLS), lane = clamp(Math.round(+n.lane || 0), 0, CELLS - w);
+    const bySec = n.t != null, t = bySec ? +n.t : off + +n.b * spb;
+    if (!isFinite(t)) throw new Error('ノーツの時間が読めないよ');
+    const o = { t, type, lane, w };
+    if (type === 'hold') { o.end = n.end != null ? +n.end : n.len != null ? (bySec ? t + +n.len : off + (+n.b + +n.len) * spb) : t + spb; if (!(o.end > t)) { o.type = 'tap'; delete o.end; } }
+    return o;
+  };
+  const tidy = (arr) => arr.map(conv).sort((a, b) => a.t - b.t);
+  if (Array.isArray(obj.notes)) { const c = tidy(obj.notes); return [c, c, c]; }
+  if (obj.charts) return DIFFS.map((d) => tidy(obj.charts[d] || obj.charts[d.toLowerCase()] || []));
+  throw new Error('"notes" が見つからないよ');
+}
+
+/* ================= 3D world ================= */
+let renderer, scene, camera, root, PF = null, CP = null, deskMesh = null, GRADE_TEX = [], lastHitAt = 0;
+const HEAD = { pos: new THREE.Vector3(0, 1.2, 0.4), quat: new THREE.Quaternion() };
+const DOTS = [];
+const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const ARROW = (() => { const s = new THREE.Shape(); s.moveTo(-0.022, 0); s.lineTo(0.022, 0); s.lineTo(0, 0.032); s.closePath(); return new THREE.ShapeGeometry(s); })();
+const mat = (color, opacity = 1, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: opacity >= 1 }, extra));
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function makePanel(wm, hm, ppm = 1000) {
+  const cvs = document.createElement('canvas'); cvs.width = Math.max(64, Math.round(wm * ppm)); cvs.height = Math.max(32, Math.round(hm * ppm));
+  const ctx = cvs.getContext('2d'), tex = new THREE.CanvasTexture(cvs); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wm, hm), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const p = { mesh, ctx, tex, w: cvs.width, h: cvs.height, key: null };
+  p.draw = (fn, key) => { if (key === p.key) return; p.key = key; ctx.clearRect(0, 0, p.w, p.h); fn(ctx, p.w, p.h); tex.needsUpdate = true; };
+  return p;
+}
+function makeGradeTex() {
+  GRADE_TEX.forEach((t) => t.dispose());
+  GRADE_TEX = GRADE.map((g, i) => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 144; const x = c.getContext('2d');
+    x.font = `800 88px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 16; x.strokeStyle = 'rgba(20,10,6,.85)'; x.strokeText(g, 256, 76); x.fillStyle = GRADE_COL[i]; x.fillText(g, 256, 76);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+  if (PF) for (const l of PF.labels) l.m.material.map = GRADE_TEX[l.g];
+}
+function woodTex() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), r = rng(3);
+  x.fillStyle = '#5a3822'; x.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 140; i++) {
+    const y0 = r() * 512, a = 0.04 + r() * 0.08, amp = 2 + r() * 8, fr = 0.004 + r() * 0.01, ph = r() * 6;
+    x.strokeStyle = r() < 0.5 ? `rgba(30,16,8,${a})` : `rgba(170,118,74,${a})`; x.lineWidth = 1 + r() * 3; x.beginPath();
+    for (let px = 0; px <= 1024; px += 16) { const y = y0 + Math.sin(px * fr + ph) * amp; if (px) x.lineTo(px, y); else x.moveTo(px, y); }
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const onRamp = (o, u, lift = 0) => { o.rotation.x = RAMP_ANG - Math.PI / 2; o.position.copy(RD).multiplyScalar(RAMP_LEN * u).addScaledVector(RN, lift); return o; };
+
+const TILES = [
+  ['menu', 0, 'prev', '◀ 曲'], ['menu', 0, 'next', '曲 ▶'], ['menu', 0, 'diff', 'むずかしさ'], ['menu', 0, 'start', 'スタート', 1],
+  ['menu', 1, 'slow', 'はやさ −'], ['menu', 1, 'fast', 'はやさ ＋'], ['menu', 1, 'calib', 'タイミング\n自動調整'], ['menu', 1, 'remeasure', '机を\n測りなおす'], ['menu', 1, 'exit', 'おわる'],
+  ['result', 0, 'retry', 'もう一回', 1], ['result', 0, 'menu', 'メニュー'], ['result', 0, 'fixoff', 'この結果で\nタイミング調整'],
+  ['play', 2, 'quit', 'やめる'], ['offset', 2, 'cancel', 'やめる'],
+];
+function buildField() {
+  if (PF) {
+    root.remove(PF.g);
+    PF.g.traverse((o) => { if (o.geometry && o.geometry !== BOX && o.geometry !== ARROW) o.geometry.dispose(); if (o.material) { if (o.material.map && !GRADE_TEX.includes(o.material.map)) o.material.map.dispose(); o.material.dispose(); } });
+  }
+  const W = S.widthCm / 100, cw = W / CELLS, g = new THREE.Group();
+  PF = { g, W, cw, cells: [], fx: [], labels: [], tiles: [], pool: { tap: [], hold: [], air: [] } };
+  root.add(g);
+  const ramp = onRamp(new THREE.Mesh(new THREE.PlaneGeometry(W + 0.02, RAMP_LEN), mat(0x1a0f0a, 0.62, { side: THREE.DoubleSide })), 0.5); ramp.renderOrder = 1; g.add(ramp);
+  for (let i = 0; i <= CELLS; i++) {
+    const edge = i === 0 || i === CELLS, major = i % 4 === 0;
+    const ln = onRamp(new THREE.Mesh(new THREE.PlaneGeometry(edge ? 0.005 : major ? 0.0025 : 0.0012, RAMP_LEN), mat(major ? 0xf7efe4 : 0xc9b49c, edge ? 0.85 : major ? 0.45 : 0.2)), 0.5, 0.001);
+    ln.position.x = -W / 2 + i * cw; ln.renderOrder = 2; g.add(ln);
+  }
+  const jl = new THREE.Mesh(BOX, mat(0xffffff, 1)); jl.scale.set(W + 0.03, 0.003, 0.005); jl.position.set(0, 0.0025, 0); g.add(jl);
+  PF.glow = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.03, 0.05), mat(0xff4f7b, 0.18)); PF.glow.rotation.x = -Math.PI / 2; PF.glow.position.set(0, 0.0015, 0); g.add(PF.glow);
+  for (let i = 0; i < CELLS; i++) {
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(cw - 0.002, 0.1), mat(0xff4f7b, 0.06)); c.rotation.x = -Math.PI / 2; c.position.set(-W / 2 + (i + 0.5) * cw, 0.001, -0.01); c.renderOrder = 1; g.add(c); PF.cells.push(c);
+  }
+  PF.notes = new THREE.Group(); g.add(PF.notes);
+  const BW = Math.max(W, 0.56);
+  PF.combo = makePanel(0.34, 0.15); onRamp(PF.combo.mesh, 0.5, 0.002); PF.combo.mesh.renderOrder = 3; g.add(PF.combo.mesh);
+  PF.top = makePanel(BW, 0.08); onRamp(PF.top.mesh, 1, 0.002).position.addScaledVector(RD, 0.05); g.add(PF.top.mesh);
+  PF.board = makePanel(BW, 0.44, 1400); onRamp(PF.board.mesh, 0.47, 0.006); PF.board.mesh.renderOrder = 4; g.add(PF.board.mesh);
+  PF.pulse = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.036, 48), mat(0xffd23f, 0)); PF.pulse.rotation.x = -Math.PI / 2; PF.pulse.position.set(0, 0.003, 0); g.add(PF.pulse);
+  for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.017, 32), mat(0xffffff, 0)); m.rotation.x = -Math.PI / 2; m.visible = false; g.add(m); PF.fx.push({ m, t0: 0 }); }
+  for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.042), mat(0xffffff, 0, { map: GRADE_TEX[0] })); onRamp(m, 0.1, 0.01); m.visible = false; m.renderOrder = 5; g.add(m); PF.labels.push({ m, t0: 0, g: 0, x: 0 }); }
+  const gap = 0.012, td = 0.07, Z = [-0.058, -0.15, 0.09], groups = {};
+  for (const d of TILES) (groups[d[0] + d[1]] ||= []).push(d);
+  for (const list of Object.values(groups)) {
+    const row = list[0][1], n = list.length, tw = row === 2 ? 0.1 : (BW - gap * (n - 1)) / n;
+    list.forEach(([set, , id, label, hot], i) => {
+      const x = row === 2 ? W / 2 + 0.07 : -BW / 2 + tw / 2 + i * (tw + gap), z = Z[row];
+      const p = makePanel(tw, td, 1400); p.mesh.rotation.x = -Math.PI / 2; p.mesh.position.set(x, 0.003, z); p.mesh.renderOrder = 6; p.mesh.visible = false; g.add(p.mesh);
+      const t = { set, id, label, hot: !!hot, p, x, z, tw, td, flash: 0, hl: -1, text: null, armedQuit: 0 };
+      PF.tiles.push(t); drawTile(t, 0);
+    });
+  }
+}
+function drawTile(t, hl) {
+  const label = t.text || (t.id === 'diff' ? `むずかしさ\n${DIFFS[S.diff]}` : t.label);
+  t.p.draw((c, w, h) => {
+    rr(c, 5, 5, w - 10, h - 10, h * 0.2);
+    c.fillStyle = t.hot ? (hl ? '#ff8fb1' : '#ff4f7b') : hl ? 'rgba(96,64,42,.96)' : 'rgba(36,22,14,.9)'; c.fill();
+    c.lineWidth = 7; c.strokeStyle = hl ? '#ffffff' : t.hot ? '#ffd0dc' : 'rgba(247,239,228,.55)'; c.stroke();
+    const lines = label.split('\n'), maxc = Math.max(...lines.map((s) => [...s].length));
+    const fs = Math.min(h * (lines.length > 1 ? 0.3 : 0.4), (w * 0.86) / Math.max(1, maxc));
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${fs}px ${FONT}`;
+    lines.forEach((s, i) => c.fillText(s, w / 2, h / 2 + (i - (lines.length - 1) / 2) * fs * 1.18));
+  }, `${label}|${hl}`);
+}
+function tileAt(x, z) {
+  let best = null, bd = 1e9;
+  for (const t of PF.tiles) {
+    if (!t.p.mesh.visible) continue;
+    const dx = Math.abs(x - t.x) - t.tw / 2, dz = Math.abs(z - t.z) - t.td / 2;
+    if (dx < 0.006 && dz < 0.015) { const d = Math.max(dx, 0) + Math.max(dz, 0); if (d < bd) { bd = d; best = t; } }
+  }
+  return best;
+}
+
+/* notes on the board */
+function getObj(type) {
+  let o = PF.pool[type].pop();
+  if (!o) {
+    o = new THREE.Group();
+    const head = new THREE.Mesh(BOX, mat(NOTE_COL[type], 1)), edge = new THREE.Mesh(BOX, mat(0xffffff, 0.95));
+    edge.position.z = 0.011; o.add(head, edge); o.userData = { head, edge, type };
+    if (type === 'air') { const ar = new THREE.Mesh(ARROW, mat(NOTE_COL.air, 0.95, { side: THREE.DoubleSide })); ar.rotation.x = -Math.PI / 2; ar.position.set(0, 0.002, -0.016); o.add(ar); o.userData.arrow = ar; }
+    if (type === 'hold') { const body = new THREE.Mesh(BOX, mat(NOTE_COL.hold, 0.42)); body.renderOrder = 2; PF.notes.add(body); o.userData.body = body; }
+    PF.notes.add(o);
+  }
+  o.visible = true; o.userData.head.visible = o.userData.edge.visible = true;
+  if (o.userData.body) o.userData.body.visible = true;
+  return o;
+}
+function putObj(o) { o.visible = false; if (o.userData.body) o.userData.body.visible = false; PF.pool[o.userData.type].push(o); }
+function setAlpha(o, a) { const u = o.userData; u.head.material.opacity = a; u.head.material.depthWrite = a > 0.999; u.edge.material.opacity = 0.95 * a; if (u.arrow) u.arrow.material.opacity = 0.95 * a; }
+function setupObj(n) {
+  const u = n.obj.userData, wM = n.w * PF.cw - 0.004;
+  u.head.scale.set(wM, 0.009, 0.022); u.edge.scale.set(wM, 0.01, 0.004);
+  if (u.arrow) u.arrow.scale.set(Math.min(1.8, Math.max(0.8, wM / 0.06)), 1, 1);
+  setAlpha(n.obj, 1);
+}
+function placeOnPath(o, u, x) {
+  if (u >= 0) { o.position.copy(RD).multiplyScalar(RAMP_LEN * Math.min(u, 1)).addScaledVector(RN, 0.006); o.rotation.set(RAMP_ANG, 0, 0); }
+  else { o.position.set(0, 0.006, -u * RAMP_LEN * 0.5); o.rotation.set(0, 0, 0); }
+  o.position.x = x;
+}
+function placeBody(b, ua, ub, x, wM) {
+  const a = clamp(ua, 0, 1), c = clamp(ub, 0, 1), len = (c - a) * RAMP_LEN;
+  if (len < 0.002) { b.visible = false; return; }
+  b.visible = true; b.scale.set(wM * 0.86, 0.004, len);
+  b.position.copy(RD).multiplyScalar((RAMP_LEN * (a + c)) / 2).addScaledVector(RN, 0.003); b.position.x = x; b.rotation.set(RAMP_ANG, 0, 0);
+}
+const fadeTop = (u) => clamp((1 - u) / 0.12, 0, 1);
+const noteCX = (n) => -PF.W / 2 + (n.lane + n.w / 2) * PF.cw;
+function updateNotes(P, vt) {
+  const tt = travel();
+  while (P.spawn < P.notes.length && P.notes[P.spawn].t - vt < tt + 0.05) {
+    const n = P.notes[P.spawn++];
+    if (n.type !== 'hold' && n.judged && n.grade < 3) continue;
+    n.obj = getObj(n.type); setupObj(n); P.vis.add(n);
+  }
+  for (const n of P.vis) {
+    const u = (n.t - vt) / tt, x = noteCX(n), o = n.obj;
+    let gone = false;
+    if (n.type === 'hold') {
+      const ue = (n.end - vt) / tt, hit = n.judged && n.grade < 3;
+      if (ue < -0.05) gone = true;
+      else {
+        placeOnPath(o, hit ? Math.max(u, 0) : u, x);
+        o.userData.head.visible = o.userData.edge.visible = !(hit && n.bodyDone);
+        setAlpha(o, n.judged && n.grade === 3 ? Math.max(0.25, 1 + u / 0.35) : fadeTop(u));
+        const b = o.userData.body; placeBody(b, Math.max(u, 0), ue, x, n.w * PF.cw - 0.004);
+        b.material.opacity = n.isHeld ? 0.85 : n.judged && n.grade === 3 ? 0.2 : 0.42;
+      }
+    } else if ((n.judged && n.grade < 3) || u < -0.35) gone = true;
+    else { placeOnPath(o, u, x); setAlpha(o, u < 0 ? Math.max(0, 1 + u / 0.35) : fadeTop(u)); }
+    if (gone) { putObj(o); n.obj = null; P.vis.delete(n); }
+  }
+}
+function releaseAll(P) { if (!P || !P.vis) return; for (const n of P.vis) { if (n.obj) putObj(n.obj); n.obj = null; } P.vis.clear(); }
+function fxHit(x, g) {
+  const now = performance.now(); lastHitAt = now;
+  const f = PF.fx.find((e) => !e.m.visible) || PF.fx.reduce((a, b) => (a.t0 < b.t0 ? a : b));
+  f.t0 = now; f.m.visible = true; f.m.position.set(x, 0.004, 0); f.m.material.color.set(GRADE_COL[g]); f.m.scale.setScalar(1);
+  const l = PF.labels.find((e) => !e.m.visible) || PF.labels.reduce((a, b) => (a.t0 < b.t0 ? a : b));
+  l.t0 = now; l.g = g; l.x = x; l.m.material.map = GRADE_TEX[g]; l.m.visible = true;
+}
+function updateFx(now) {
+  for (const f of PF.fx) if (f.m.visible) { const a = (now - f.t0) / 300; if (a >= 1) f.m.visible = false; else { f.m.scale.setScalar(1 + a * 2.5); f.m.material.opacity = 1 - a; } }
+  for (const l of PF.labels) if (l.m.visible) {
+    const a = (now - l.t0) / 450;
+    if (a >= 1) { l.m.visible = false; continue; }
+    l.m.position.copy(RD).multiplyScalar(RAMP_LEN * (0.08 + a * 0.05)).addScaledVector(RN, 0.012); l.m.position.x = clamp(l.x, -PF.W / 2 + 0.07, PF.W / 2 - 0.07);
+    l.m.material.opacity = a < 0.7 ? 1 : (1 - a) / 0.3;
+  }
+}
+function drawCombo(combo) {
+  PF.combo.draw((c, w, h) => {
+    if (combo < 3) return;
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(247,239,228,.9)'; c.font = `800 ${h * 0.62}px ${FONT}`; c.fillText(String(combo), w / 2, h * 0.42);
+    c.font = `800 ${h * 0.17}px ${FONT}`; c.fillStyle = 'rgba(255,79,123,.95)'; c.fillText('COMBO', w / 2, h * 0.86);
+  }, 'c' + (combo < 3 ? 0 : combo));
+}
+function drawTop(title, score, prog) {
+  const pk = Math.floor(prog * 200), sc = score == null ? 'DEMO' : fmtScore(score);
+  PF.top.draw((c, w, h) => {
+    rr(c, 3, 3, w - 6, h - 6, h * 0.3); c.fillStyle = 'rgba(26,15,10,.82)'; c.fill();
+    c.textBaseline = 'middle'; c.fillStyle = '#f7efe4'; c.font = `700 ${h * 0.34}px ${FONT}`; c.textAlign = 'left'; c.fillText(title, h * 0.45, h * 0.42, w * 0.58);
+    c.textAlign = 'right'; c.font = `800 ${h * 0.44}px ${FONT}`; c.fillText(sc, w - h * 0.45, h * 0.42);
+    c.fillStyle = 'rgba(247,239,228,.18)'; c.fillRect(h * 0.45, h * 0.78, w - h * 0.9, h * 0.08);
+    c.fillStyle = '#ff4f7b'; c.fillRect(h * 0.45, h * 0.78, (w - h * 0.9) * prog, h * 0.08);
+  }, `${title}|${sc}|${pk}`);
+}
+function pill(c, cx, cy, text, col, px) {
+  c.font = `800 ${px}px ${FONT}`; const tw = c.measureText(text).width + px * 1.6, th = px * 1.5;
+  rr(c, cx - tw / 2, cy - th / 2, tw, th, th / 2); c.fillStyle = col; c.fill();
+  c.fillStyle = '#1b120c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, cx, cy + px * 0.04);
+}
+function drawBoard() {
+  const st = G.state, s = curSong(), P = G.play, R = P && P.result, O = G.offs;
+  const key = [st, S.song, S.diff, S.speed, S.judgeMs, S.strict, s && s.status, s && s.title, s && s.best[S.diff], s && s.charts && s.charts[S.diff].length, G.msg, O && O.taps.length, O && O.k, R && R.score].join('|');
+  PF.board.draw((c, w, h) => {
+    rr(c, 8, 8, w - 16, h - 16, 36); c.fillStyle = 'rgba(26,15,10,.88)'; c.fill(); c.lineWidth = 6; c.strokeStyle = 'rgba(247,239,228,.35)'; c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const T = (txt, y, px, col = '#f7efe4', wt = 800) => { c.font = `${wt} ${px}px ${FONT}`; c.fillStyle = col; c.fillText(txt, w / 2, y, w - 80); };
+    if (st === 'menu') {
+      T(`曲 ${S.song + 1} / ${G.songs.length}　BPM ${s ? Math.round(s.bpm * 10) / 10 : '-'}`, h * 0.1, h * 0.05, '#cdb8a0', 700);
+      T(s ? s.title : '曲がないよ', h * 0.23, h * 0.1);
+      pill(c, w / 2, h * 0.37, DIFFS[S.diff], DIFF_COL[S.diff], h * 0.058);
+      const ready = s && s.status === 'ready', best = s && s.best[S.diff];
+      T(!s ? '' : s.status === 'error' ? '曲の準備に失敗しちゃった' : !ready ? '曲を準備中…ちょっと待ってね' : `ノーツ ${s.charts[S.diff].length}　ベスト ${best ? fmtScore(best) + ' ' + rankOf(best) : 'まだなし'}`, h * 0.5, h * 0.052, '#f7efe4', 700);
+      T(`はやさ ${S.speed.toFixed(1)}　タイミング ${fmtMs(S.judgeMs)}　判定 ${STRICT[S.strict]}`, h * 0.62, h * 0.045, '#cdb8a0', 700);
+      T(G.msg || '机の上のボタンをたたいて操作してね', h * 0.85, h * 0.045, G.msg ? '#ffd23f' : '#cdb8a0', 700);
+    } else if (st === 'result' && R) {
+      T(`${P.song.title}　${DIFFS[P.diff]}`, h * 0.1, h * 0.05, '#cdb8a0', 700);
+      T(fmtScore(R.score), h * 0.27, h * 0.16);
+      T(`${R.rank}${R.ap ? '　ALL PERFECT' : R.fc ? '　FULL COMBO' : ''}${R.isBest ? '　ベスト更新！' : ''}`, h * 0.43, h * 0.06, '#ffd23f');
+      T(`PERFECT ${P.counts[0]}　GREAT ${P.counts[1]}　GOOD ${P.counts[2]}　MISS ${P.counts[3]}`, h * 0.56, h * 0.045, '#f7efe4', 700);
+      T(`最大コンボ ${P.maxCombo}`, h * 0.66, h * 0.045, '#f7efe4', 700);
+      const md = Math.round(R.med);
+      T(P.diffs.length >= 8 ? `タイミングのずれ ${fmtMs(md)}（${Math.abs(md) < 12 ? 'ぴったり' : md > 0 ? 'おそめ' : 'はやめ'}）` : '', h * 0.76, h * 0.045, '#cdb8a0', 700);
+      T(G.msg || '', h * 0.87, h * 0.045, '#ffd23f', 700);
+    } else if (st === 'offset' && O) {
+      T('タイミング自動調整', h * 0.14, h * 0.08);
+      T('ピッ、ピッって音に合わせて、', h * 0.32, h * 0.05, '#f7efe4', 700);
+      T('机をたたいてね（16回）', h * 0.42, h * 0.05, '#f7efe4', 700);
+      T(`${clamp(O.k - 3, 0, 16)} / 16`, h * 0.6, h * 0.1, '#ffd23f');
+      T(`検出したタップ ${O.taps.length}`, h * 0.77, h * 0.045, '#cdb8a0', 700);
+    }
+  }, key);
+}
+function drawCalibPanel() {
+  const C = G.calib;
+  const msg = { nohands: 'コントローラーを置いて、\n手を見せてね', onehand: '両手を机の上に\nぺたっと置いてね', flat: '指先を机にそろえて、\n平らに置いてね', move: 'そのまま\n動かさないでね', ok: 'そのままキープ…' }[C.status] || '両手を机にぺたっと置いて\n2秒キープしてね';
+  CP.draw((c, w, h) => {
+    rr(c, 6, 6, w - 12, h - 12, 34); c.fillStyle = 'rgba(26,15,10,.9)'; c.fill(); c.lineWidth = 6; c.strokeStyle = 'rgba(255,79,123,.8)'; c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ff4f7b'; c.font = `800 ${h * 0.12}px ${FONT}`; c.fillText('机の高さを測るよ', w / 2, h * 0.18);
+    c.fillStyle = '#f7efe4'; c.font = `700 ${h * 0.1}px ${FONT}`;
+    const ls = msg.split('\n'); ls.forEach((s, i) => c.fillText(s, w / 2, h * (0.47 + (i - (ls.length - 1) / 2) * 0.14)));
+    c.fillStyle = 'rgba(247,239,228,.2)'; c.fillRect(w * 0.1, h * 0.8, w * 0.8, h * 0.06);
+    c.fillStyle = '#ffd23f'; c.fillRect(w * 0.1, h * 0.8, w * 0.8 * C.prog, h * 0.06);
+  }, msg + Math.round(C.prog * 40));
+}
+
+/* ================= hands (XR) ================= */
+const JN = ['thumb-tip', 'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip'];
+const newHand = (side) => ({ side, key: side === 'left' ? 'L' : 'R', tracked: false, floor: 0, floors: [], tips: JN.map(() => new THREE.Vector3()), rad: JN.map(() => 0.008), palm: new THREE.Vector3(), pr: JN.map(() => ({ t: null, t2: 0, t3: 0, h: 0, h2: 0, h3: 0, x: 0, z: 0, contact: false, armed: false, hiT: -9, lastTap: -9, track: false, lows: [] })), pa: { t: null, h: 0, armed: false } });
+const HANDS = { left: newHand('left'), right: newHand('right') };
+function readHands(frame, ref) {
+  HANDS.left.tracked = HANDS.right.tracked = false;
+  for (const src of frame.session.inputSources) {
+    const hs = src.hand && HANDS[src.handedness]; if (!hs) continue;
+    let ok = true;
+    for (let i = 0; i < JN.length; i++) {
+      const js = src.hand.get(JN[i]), p = js && frame.getJointPose(js, ref);
+      if (!p) { ok = false; break; }
+      const q = p.transform.position; hs.tips[i].set(q.x, q.y, q.z); hs.rad[i] = p.radius || 0.008;
+    }
+    if (ok) { const js = src.hand.get('middle-finger-metacarpal'), p = js && frame.getJointPose(js, ref); if (p) { const q = p.transform.position; hs.palm.set(q.x, q.y, q.z); } else ok = false; }
+    hs.tracked = ok;
+  }
+}
+function feedHands(t) {
+  root.updateMatrixWorld(true); _m.copy(root.matrixWorld).invert();
+  for (const hs of [HANDS.left, HANDS.right]) {
+    if (!hs.tracked) { for (const p of hs.pr) { p.t = null; p.contact = false; } hs.pa.t = null; continue; }
+    for (let i = 0; i < JN.length; i++) { _v.copy(hs.tips[i]).applyMatrix4(_m); stepProbe(hs, i, _v.x, _v.y - hs.rad[i], _v.z, t); }
+    _v.copy(hs.palm).applyMatrix4(_m); stepPalm(hs, _v.y, _v.x, t);
+  }
+}
+// one fingertip: detect the moment it comes down onto the desk
+function stepProbe(hs, i, x, hRaw, z, t) {
+  const p = hs.pr[i], hr = hRaw - hs.floor;
+  if (p.t === null || t - p.t > 0.12) { p.t = p.t2 = p.t3 = t; p.h = p.h2 = p.h3 = hr; p.x = x; p.z = z; p.contact = hr < TAPP.enter; p.armed = hr > TAPP.arm; p.hiT = p.armed ? t : -9; p.track = false; return; }
+  const dt = t - p.t; if (dt <= 1e-4) return;
+  const h = p.h + (hr - p.h) * TAPP.smooth; // light smoothing against tracking jitter
+  const v = (h - p.h) / dt, v2 = (h - p.h2) / Math.max(1e-4, t - p.t2), v3 = (h - p.h3) / Math.max(1e-4, t - p.t3);
+  if (!p.contact && h < TAPP.enter) {
+    p.contact = true;
+    // a tap = it was lifted a moment ago, it is coming down fast, and it is not the same tap again
+    if (p.armed && t - p.hiT < TAPP.recent && t - p.lastTap > TAPP.refr && (v3 < -TAPP.minV || v2 < -1.7 * TAPP.minV)) {
+      const fr = clamp((p.h - TAPP.enter) / Math.max(1e-6, p.h - h), 0, 1);
+      const tc = p.t + fr * dt + Math.min(TAPP.enter / Math.max(-v, 0.3), 0.03);
+      p.armed = false; p.track = true; p.lows = [h]; p.lastTap = tc;
+      emitTap({ perf: tc * 1000, x: lerp(p.x, x, fr), z: lerp(p.z, z, fr), half: hs.rad[i] + 0.006, key: hs.key });
+    }
+  } else if (p.contact && h > TAPP.exit) {
+    p.contact = false;
+    // learn where this hand's fingertips really meet the desk (keeps the threshold honest if the first measurement was a bit off)
+    if (p.track && p.lows.length >= 2) { const m = median(p.lows) + hs.floor; if (Math.abs(m - hs.floor) < 0.006) { hs.floors.push(m); if (hs.floors.length > 9) hs.floors.shift(); hs.floor = clamp(median(hs.floors), -0.008, 0.008); } }
+    p.track = false;
+  }
+  if (p.track && p.contact) { p.lows.push(h); p.lows.sort((a, b) => a - b); if (p.lows.length > 3) p.lows.length = 3; }
+  if (h > TAPP.arm) { p.armed = true; p.hiT = t; }
+  p.h3 = p.h2; p.t3 = p.t2; p.h2 = p.h; p.t2 = p.t; p.h = h; p.t = t; p.x = x; p.z = z;
+}
+// palm: a quick lift past the AIR height
+function stepPalm(hs, h, x, t) {
+  const a = hs.pa;
+  if (a.t === null || t - a.t > 0.12) { a.t = t; a.h = h; a.armed = h < AIRP.arm; return; }
+  const dt = t - a.t; if (dt <= 1e-4) return;
+  const v = (h - a.h) / dt;
+  if (a.armed && a.h < AIRP.trig && h >= AIRP.trig && v > AIRP.minV) {
+    const fr = clamp((AIRP.trig - a.h) / Math.max(1e-6, h - a.h), 0, 1); a.armed = false;
+    emitAir({ perf: (a.t + fr * dt) * 1000, x, key: hs.key });
+  }
+  if (!a.armed && h < AIRP.arm) a.armed = true;
+  a.h = h; a.t = t;
+}
+const DESK = { contacts: new Map() };
+const AUTO = [];
+function contactsList() {
+  if (G.auto) return AUTO;
+  if (G.mode === 'desk') return [...DESK.contacts.values()];
+  if (G.mode !== 'xr' || G.state === 'calib') return [];
+  const out = [];
+  for (const h of [HANDS.left, HANDS.right]) if (h.tracked) h.pr.forEach((p, i) => { if (p.contact && p.t !== null && p.z > -0.3 && p.z < 0.2) out.push({ x: p.x, half: h.rad[i] + 0.006 }); });
+  return out;
+}
+
+/* ================= calibration (XR) ================= */
+function headFwd() { _v.set(0, 0, -1).applyQuaternion(HEAD.quat); _v.y = 0; if (_v.lengthSq() < 1e-4) _v.set(0, 0, -1); return _v.normalize(); }
+function placeCalibPanel() { const f = headFwd().clone(); CP.mesh.position.copy(HEAD.pos).addScaledVector(f, 0.55); CP.mesh.position.y -= 0.2; CP.mesh.lookAt(HEAD.pos); }
+function followPanel() { const f = headFwd().clone(), d = CP.mesh.position.clone().sub(HEAD.pos); d.y = 0; if (d.lengthSq() < 1e-6 || f.dot(d.normalize()) < Math.cos(0.7)) placeCalibPanel(); }
+function enterCalibrate() { G.calib = { since: null, anchor: null, samples: [], status: 'wait', prog: 0, placed: false }; root.position.set(0, 0, 0); root.quaternion.identity(); setState('calib'); }
+function updateCalib(perf) {
+  const C = G.calib, t = perf / 1000, L = HANDS.left, R = HANDS.right;
+  if (!C.placed) { placeCalibPanel(); C.placed = true; } else followPanel();
+  let status;
+  if (!L.tracked && !R.tracked) status = 'nohands';
+  else if (!L.tracked || !R.tracked) status = 'onehand';
+  else {
+    const tips = [...L.tips.slice(1), ...R.tips.slice(1)], rads = [...L.rad.slice(1), ...R.rad.slice(1)];
+    const hs = tips.map((p, i) => p.y - rads[i]), cen = new THREE.Vector3();
+    tips.forEach((p) => cen.add(p)); cen.divideScalar(tips.length);
+    if (Math.max(...hs) - Math.min(...hs) > 0.035) status = 'flat';
+    else if (C.anchor && cen.distanceTo(C.anchor) > 0.025) status = 'move';
+    else status = 'ok';
+    if (status === 'ok') {
+      if (C.since === null) { C.since = t; C.anchor = cen.clone(); C.samples = []; }
+      C.samples.push({ hs, tips: tips.map((p) => p.clone()) });
+      if (t - C.since >= 1.6) { finishCalib(); return; }
+    } else { C.since = null; C.anchor = null; }
+  }
+  C.status = status; C.prog = C.since === null ? 0 : clamp((t - C.since) / 1.6, 0, 1);
+}
+function finishCalib() {
+  const C = G.calib, deskY = median(C.samples.flatMap((s) => s.hs));
+  const Lc = new THREE.Vector3(), Rc = new THREE.Vector3(), all = new THREE.Vector3(); let n = 0;
+  for (const s of C.samples) s.tips.forEach((p, i) => { (i < 4 ? Lc : Rc).add(p); all.add(p); n++; });
+  Lc.divideScalar(n / 2); Rc.divideScalar(n / 2); all.divideScalar(n);
+  const xa = new THREE.Vector3(Rc.x - Lc.x, 0, Rc.z - Lc.z);
+  if (xa.length() < 0.1) { xa.set(1, 0, 0).applyQuaternion(HEAD.quat); xa.y = 0; if (xa.lengthSq() < 1e-4) xa.set(1, 0, 0); }
+  xa.normalize();
+  const up = new THREE.Vector3(0, 1, 0), za = new THREE.Vector3().crossVectors(xa, up).normalize();
+  if (HEAD.pos.clone().sub(all).dot(za) < 0) { xa.negate(); za.negate(); }
+  root.position.set(all.x, deskY, all.z); root.quaternion.setFromRotationMatrix(_m.makeBasis(xa, up, za)); root.updateMatrixWorld(true);
+  for (const h of [HANDS.left, HANDS.right]) { for (const p of h.pr) p.t = null; h.pa.t = null; h.floor = 0; h.floors = []; }
+  AU.beep(0, 880, 0.15, 0.35);
+  G.msg = '机を測ったよ！まずは「タイミング自動調整」がおすすめ'; toMenu(true);
+}
+
+/* ================= game flow ================= */
+function curSong() { if (S.song >= G.songs.length) S.song = 0; return G.songs[S.song]; }
+const songT = (perf) => AU.now(perf) - G.play.startCtx;
+function setState(s) {
+  const prev = G.state;
+  if (prev === 'attract' && G.attract) { releaseAll(G.attract); G.attract = null; }
+  if (prev === 'play' && G.play) { releaseAll(G.play); if (s !== 'result') AU.stop(); }
+  if (prev === 'offset' && G.offs) for (const o of G.offs.nodes) { try { o.stop(0); } catch (e) { /* already ended */ } }
+  G.state = s;
+  const set = { menu: 'menu', result: 'result', play: 'play', offset: 'offset' }[s] || '';
+  for (const t of PF.tiles) { t.p.mesh.visible = t.set === set; if (t.id === 'quit' && t.text) { t.text = null; t.armedQuit = 0; drawTile(t, 0); } }
+  if (s === 'attract') setupAttract();
+}
+function toMenu(keepMsg) { if (!keepMsg) G.msg = ''; setState('menu'); }
+function startPlay() {
+  const s = curSong();
+  if (!s || s.status !== 'ready') { G.msg = s && s.status === 'error' ? 'この曲は準備に失敗しちゃった' : '曲を準備中だよ。ちょっと待ってね'; return; }
+  const chart = s.charts[S.diff];
+  if (!chart || !chart.length) { G.msg = 'このむずかしさの譜面がないよ'; return; }
+  AU.ensure();
+  const notes = chart.map((n) => ({ ...n, judged: false, grade: -1, obj: null, held: 0, tot: 0, isHeld: false, bodyDone: n.type !== 'hold' }));
+  const startCtx = AU.ctx.currentTime + LEAD_IN;
+  AU.play(s.buffer, startCtx);
+  G.play = { song: s, diff: S.diff, notes, holds: notes.filter((n) => n.type === 'hold'), total: notes.reduce((a, n) => a + (n.type === 'hold' ? 2 : 1), 0), startCtx, pts: 0, combo: 0, maxCombo: 0, counts: [0, 0, 0, 0], diffs: [], bursts: {}, spawn: 0, vis: new Set(), mi: 0, lastTj: null, endT: Math.max(...notes.map((n) => n.end || n.t)) + 1, done: false, result: null };
+  G.msg = ''; setState('play');
+}
+function addJudge(g, x, d) {
+  const P = G.play; P.counts[g]++; P.pts += GRADE_W[g];
+  if (g < 3) { P.combo++; if (P.combo > P.maxCombo) P.maxCombo = P.combo; } else P.combo = 0;
+  if (d != null) P.diffs.push(d);
+  fxHit(x, g);
+  if (g < 3 && S.hitSound && d != null) AU.beep(0, 1500, 0.04, 0.2, 'triangle');
+}
+function judgeNote(n, g, d) { n.judged = true; n.grade = g; addJudge(g, noteCX(n), d); }
+function judgeTap(ev) {
+  const P = G.play; if (!P || ev.z < -0.35 || ev.z > 0.25) return;
+  const tj = songT(ev.perf) - S.judgeMs / 1000, w = WIN[S.strict];
+  let b = P.bursts[ev.key]; if (!b || ev.perf - b.perf > 70) b = P.bursts[ev.key] = { perf: ev.perf, tj, anchor: null };
+  const t0 = b.tj, x0 = ev.x - ev.half, x1 = ev.x + ev.half;
+  let best = null, bd = 1e9;
+  for (let k = P.mi; k < P.notes.length; k++) {
+    const n = P.notes[k]; if (n.t - t0 > w.ok) break;
+    if (n.judged || n.type === 'air') continue;
+    const d = Math.abs(t0 - n.t); if (d > w.ok) continue;
+    const nx0 = -PF.W / 2 + n.lane * PF.cw - 0.008, nx1 = -PF.W / 2 + (n.lane + n.w) * PF.cw + 0.008;
+    if (x1 < nx0 || x0 > nx1) continue;
+    if (b.anchor !== null && Math.abs(n.t - b.anchor) > 0.035) continue;
+    if (d < bd) { bd = d; best = n; }
+  }
+  if (!best) return;
+  if (b.anchor === null) b.anchor = best.t;
+  const d = t0 - best.t, a = Math.abs(d);
+  judgeNote(best, a <= w.p ? 0 : a <= w.g ? 1 : 2, d);
+}
+function judgeAir(ev) {
+  const P = G.play; if (!P) return;
+  const tj = songT(ev.perf) - S.judgeMs / 1000;
+  let best = null, bd = 1e9;
+  for (let k = P.mi; k < P.notes.length; k++) {
+    const n = P.notes[k]; if (n.t - tj > AIRW.early) break;
+    if (n.judged || n.type !== 'air') continue;
+    const d = tj - n.t; if (d < -AIRW.early || d > AIRW.late) continue;
+    if (Math.abs(d) < bd) { bd = Math.abs(d); best = n; }
+  }
+  if (!best) return;
+  const d = tj - best.t; judgeNote(best, d >= -AIRW.pE && d <= AIRW.pL ? 0 : 1, null);
+}
+function autoStep(P, tj) {
+  AUTO.length = 0;
+  for (let k = P.mi; k < P.notes.length; k++) {
+    const n = P.notes[k]; if (n.t > tj) break; if (n.judged) continue;
+    const perf = (n.t + S.judgeMs / 1000 + P.startCtx - AU.off) * 1000;
+    if (n.type === 'air') emitAir({ perf, x: noteCX(n), key: 'auto' }); else emitTap({ perf, x: noteCX(n), z: 0, half: 0.004, key: 'auto' + k });
+  }
+  for (const n of P.holds) if (!n.bodyDone && tj >= n.t && tj < n.end + 0.15) AUTO.push({ x: noteCX(n), half: 0.004 });
+}
+function updatePlay(perf) {
+  const P = G.play, w = WIN[S.strict], tj = songT(perf) - S.judgeMs / 1000;
+  const prevTj = P.lastTj === null ? tj : P.lastTj; P.lastTj = tj;
+  if (G.auto) autoStep(P, tj);
+  for (let k = P.mi; k < P.notes.length; k++) {
+    const n = P.notes[k]; if (n.t > tj) break;
+    if (!n.judged && tj - n.t > (n.type === 'air' ? AIRW.late : w.ok)) judgeNote(n, 3, null);
+  }
+  while (P.mi < P.notes.length && P.notes[P.mi].judged) P.mi++;
+  const cs = contactsList();
+  for (const n of P.holds) {
+    if (n.bodyDone || tj < n.t) continue;
+    const x0 = -PF.W / 2 + n.lane * PF.cw, x1 = x0 + n.w * PF.cw;
+    n.isHeld = cs.some((c) => c.x + c.half > x0 - 0.01 && c.x - c.half < x1 + 0.01);
+    const seg = Math.max(0, Math.min(tj, n.end) - Math.max(prevTj, n.t));
+    n.tot += seg; if (n.isHeld) n.held += seg;
+    if (tj >= n.end) { n.bodyDone = true; n.isHeld = false; const fr = n.tot > 0 ? n.held / n.tot : 0; addJudge(fr >= 0.85 ? 0 : fr >= 0.6 ? 1 : fr >= 0.35 ? 2 : 3, (x0 + x1) / 2, null); }
+  }
+  updateNotes(P, songT(perf) - S.visualMs / 1000);
+  drawCombo(P.combo);
+  drawTop(P.song.title, (1e6 * P.pts) / P.total, clamp(tj / P.endT, 0, 1));
+  if (!P.done && tj > P.endT && P.mi >= P.notes.length && P.holds.every((n) => n.bodyDone)) finishPlay();
+}
+function finishPlay() {
+  const P = G.play; P.done = true;
+  const score = Math.round((1e6 * P.pts) / Math.max(1, P.total)), key = `best.${P.song.id}.${P.diff}`, prev = store.get(key, 0);
+  const isBest = score > Math.max(prev, P.song.best[P.diff] || 0);
+  if (isBest) store.set(key, score);
+  P.song.best[P.diff] = Math.max(prev, score, P.song.best[P.diff] || 0);
+  P.result = { score, rank: rankOf(score), isBest: isBest && score > 0, fc: P.counts[3] === 0, ap: P.counts[1] + P.counts[2] + P.counts[3] === 0, med: 1000 * median(P.diffs) };
+  G.msg = ''; setState('result'); renderSongList();
+}
+function startOffsetCalib() {
+  AU.ensure(); AU.stop();
+  const per = 0.5, n = 20, t0 = AU.ctx.currentTime + 1, nodes = [];
+  for (let k = 0; k < n; k++) nodes.push(AU.beep(t0 + k * per, k < 4 ? 1046 : k % 4 === 0 ? 1760 : 1320, 0.06, k < 4 ? 0.3 : 0.45));
+  G.offs = { t0, per, n, taps: [], k: 0, nodes };
+  setState('offset');
+}
+function offsetTap(ev) {
+  const O = G.offs, ct = AU.now(ev.perf), k = Math.round((ct - O.t0) / O.per);
+  if (k < 4 || k >= O.n) return;
+  const d = ct - (O.t0 + k * O.per); if (Math.abs(d) <= 0.25) O.taps.push(d);
+}
+function updateOffset(perf) {
+  const O = G.offs, ct = AU.now(perf), ph = (ct - O.t0) / O.per, fr = ph - Math.floor(ph);
+  O.k = Math.floor(ph + 0.5);
+  PF.pulse.material.opacity = ph > -0.3 && ph < O.n ? Math.max(0, 1 - fr * 2.2) : 0; PF.pulse.scale.setScalar(1 + fr * 3);
+  if (ct > O.t0 + O.n * O.per + 0.3) {
+    if (O.taps.length >= 6) { S.judgeMs = clamp(Math.round(median(O.taps) * 1000), -200, 300); saveS(); syncSettingsUI(); G.msg = `タイミングを ${fmtMs(S.judgeMs)} にしたよ！`; }
+    else G.msg = 'うまく検出できなかったよ。もう一回やってみてね';
+    toMenu(true);
+  }
+}
+function setupAttract() {
+  const s = G.songs[0];
+  if (!s || !s.charts || !PF) { G.attract = null; return; }
+  const ch = s.charts[1], last = ch[ch.length - 1];
+  G.attract = { notes: ch.map((n) => ({ ...n, judged: false, grade: -1, obj: null, isHeld: false, bodyDone: n.type !== 'hold' })), spawn: 0, vis: new Set(), t0: performance.now() / 1000, len: (last.end || last.t) + 2, combo: 0, mi: 0, title: s.title };
+}
+function updateAttract(perf) {
+  if (!G.attract) { setupAttract(); if (!G.attract) return; }
+  const A = G.attract, vt = perf / 1000 - A.t0 - 1.5;
+  if (vt > A.len) { releaseAll(A); setupAttract(); return; }
+  for (let k = A.mi; k < A.notes.length; k++) {
+    const n = A.notes[k]; if (n.t > vt) break;
+    if (!n.judged) { n.judged = true; n.grade = 0; n.isHeld = n.type === 'hold'; if (n.type !== 'air') A.combo++; fxHit(noteCX(n), 0); }
+  }
+  while (A.mi < A.notes.length && A.notes[A.mi].judged) A.mi++;
+  for (const n of A.vis) if (n.type === 'hold' && !n.bodyDone && vt >= n.end) { n.bodyDone = true; n.isHeld = false; }
+  updateNotes(A, vt);
+  drawCombo(A.combo); drawTop(`${A.title}（デモ）`, null, clamp(vt / A.len, 0, 1));
+}
+
+/* ================= input routing ================= */
+let tapSink = null, lastPress = 0;
+function emitTap(ev) {
+  if (tapSink) { tapSink(ev); return; }
+  const st = G.state;
+  if (st === 'menu' || st === 'result' || st === 'play' || st === 'offset') { const t = tileAt(ev.x, ev.z); if (t) { pressTile(t); return; } }
+  if (st === 'play') judgeTap(ev); else if (st === 'offset') offsetTap(ev);
+}
+function emitAir(ev) { if (tapSink) { tapSink({ ...ev, air: true }); return; } if (G.state === 'play') judgeAir(ev); }
+function selectSong(d) { if (!G.songs.length) return; S.song = (S.song + d + G.songs.length) % G.songs.length; saveS(); refreshUI(); }
+function pressTile(t) {
+  const now = performance.now(); if (now - lastPress < 350) return; lastPress = now; t.flash = now;
+  AU.beep(0, 1200, 0.05, 0.22, 'triangle');
+  if (t.id !== 'quit') G.msg = '';
+  switch (t.id) {
+    case 'prev': selectSong(-1); break;
+    case 'next': selectSong(1); break;
+    case 'diff': S.diff = (S.diff + 1) % 3; saveS(); refreshUI(); break;
+    case 'start': case 'retry': startPlay(); break;
+    case 'slow': case 'fast': S.speed = clamp(S.speed + (t.id === 'fast' ? 0.5 : -0.5), 1, 10); saveS(); syncSettingsUI(); break;
+    case 'calib': startOffsetCalib(); break;
+    case 'remeasure': if (G.mode === 'xr') enterCalibrate(); else G.msg = 'パソコンでは測らなくて大丈夫だよ'; break;
+    case 'exit': if (G.mode === 'xr') { const ss = renderer.xr.getSession(); if (ss) ss.end(); } else leaveDesk(); break;
+    case 'menu': toMenu(); break;
+    case 'fixoff': {
+      const P = G.play;
+      if (P && P.result && P.diffs.length >= 8) { S.judgeMs = clamp(Math.round(S.judgeMs + P.result.med), -200, 300); saveS(); syncSettingsUI(); G.msg = `タイミングを ${fmtMs(S.judgeMs)} にしたよ！`; }
+      else G.msg = 'ヒットが少なくて合わせられなかったよ';
+      break;
+    }
+    case 'quit':
+      if (t.armedQuit && now - t.armedQuit < 1600) setState('menu');
+      else { t.armedQuit = now; t.text = 'もう一回\nたたくと終了'; drawTile(t, 1); }
+      break;
+    case 'cancel': G.msg = 'タイミング調整をやめたよ'; toMenu(true); break;
+  }
+}
+
+/* desk (PC / phone) controls */
+const KEYS = { KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyJ: 4, KeyK: 5, KeyL: 6, Semicolon: 7 };
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const DESK_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), RAMP_PLANE = new THREE.Plane().setFromNormalAndCoplanarPoint(RN, new THREE.Vector3());
+function ptrToLocal(e, playMode) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3(), hit = ray.ray.intersectPlane(DESK_PLANE, p);
+  if (hit && (!playMode || p.z > -0.02)) return { x: p.x, z: p.z };
+  const q = new THREE.Vector3(); if (playMode && ray.ray.intersectPlane(RAMP_PLANE, q)) return { x: q.x, z: -0.3 };
+  return hit ? { x: p.x, z: p.z } : null;
+}
+function onKeyDown(e) {
+  if (G.mode !== 'desk') return;
+  const st = G.state;
+  if (e.code === 'Escape') { if (st === 'menu') leaveDesk(); else toMenu(); e.preventDefault(); return; }
+  if (e.repeat) { if (e.code in KEYS || e.code === 'Space') e.preventDefault(); return; }
+  if (e.code in KEYS) { const x = -PF.W / 2 + ((KEYS[e.code] + 0.5) * PF.W) / 8, half = PF.W / 16; DESK.contacts.set(e.code, { x, half }); emitTap({ perf: e.timeStamp, x, z: 0, half, key: e.code }); e.preventDefault(); return; }
+  if (e.code === 'Space') { emitAir({ perf: e.timeStamp, x: 0, key: 'kb' }); e.preventDefault(); return; }
+  if (st === 'menu' || st === 'result') {
+    if (e.code === 'Enter') startPlay();
+    else if (e.code === 'ArrowLeft' && st === 'menu') selectSong(-1);
+    else if (e.code === 'ArrowRight' && st === 'menu') selectSong(1);
+    else if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && st === 'menu') { S.diff = (S.diff + (e.code === 'ArrowUp' ? 2 : 1)) % 3; saveS(); refreshUI(); }
+    else return;
+    e.preventDefault();
+  }
+}
+function onKeyUp(e) { DESK.contacts.delete(e.code); }
+function onPtrDown(e) {
+  if (G.mode !== 'desk') return;
+  const p = ptrToLocal(e, G.state === 'play'); if (!p) return;
+  e.preventDefault(); try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  const key = 'p' + e.pointerId;
+  if (G.state === 'play') DESK.contacts.set(key, { x: p.x, half: 0.03 });
+  emitTap({ perf: e.timeStamp, x: p.x, z: p.z, half: 0.03, key });
+}
+function onPtrMove(e) { const c = DESK.contacts.get('p' + e.pointerId); if (!c) return; const p = ptrToLocal(e, true); if (p) c.x = p.x; }
+function onPtrUp(e) { DESK.contacts.delete('p' + e.pointerId); }
+
+/* ================= modes ================= */
+async function checkXR() {
+  const el = $('xrStatus'), framed = window.self !== window.top;
+  if (!window.isSecureContext) { el.textContent = 'MRを使うには https のページで開く必要があるよ。'; return false; }
+  if (!navigator.xr) { el.textContent = 'このブラウザはWebXRに対応してないみたい。MRはQuest 3のブラウザで開いてね。ここでは「パソコン・スマホで試す」で遊べるよ。'; return false; }
+  try {
+    if (await navigator.xr.isSessionSupported('immersive-ar')) { el.textContent = 'MRで遊べるよ！机の前に座って「MRで遊ぶ」を押してね。'; return true; }
+  } catch (e) { /* blocked by the frame */ }
+  el.textContent = framed ? 'この埋め込み表示の中ではMRが使えないみたい。ファイルをGitHub Pagesなどに置いて、Quest 3のブラウザで直接開いてね。' : 'この端末ではMR（immersive-ar）が使えないみたい。Quest 3のブラウザで開いてね。';
+  return false;
+}
+async function enterXR() {
+  AU.ensure();
+  let session;
+  try { session = await navigator.xr.requestSession('immersive-ar', { optionalFeatures: ['hand-tracking'] }); }
+  catch (err) { $('xrStatus').textContent = `MRを始められなかったよ（${err.message}）`; return; }
+  try {
+    G.mode = 'xr'; scene.background = null; deskMesh.visible = false;
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+    renderer.xr.setFoveation(0);
+    if (session.updateTargetFrameRate && session.supportedFrameRates) {
+      const fr = Array.from(session.supportedFrameRates); if (fr.length) session.updateTargetFrameRate(fr.includes(90) ? 90 : Math.max(...fr)).catch(() => {});
+    }
+    session.addEventListener('end', onXREnd);
+    const ref = renderer.xr.getReferenceSpace();
+    if (ref && ref.addEventListener) ref.addEventListener('reset', () => { if (G.mode === 'xr' && G.state !== 'play') enterCalibrate(); });
+    enterCalibrate();
+  } catch (err) {
+    $('xrStatus').textContent = `MRの準備でエラーが出たよ（${err.message}）`;
+    try { await session.end(); } catch (e) { /* ended */ }
+  }
+}
+function onXREnd() {
+  AU.stop(); setState('attract'); G.mode = 'none'; G.play = null;
+  root.position.set(0, 0, 0); root.quaternion.identity();
+  scene.background = new THREE.Color(0x120b07); deskMesh.visible = true;
+  for (const d of DOTS) d.visible = false;
+  resize(); renderSongList();
+}
+function enterDesk() { AU.ensure(); G.mode = 'desk'; document.body.classList.add('desk'); $('hud').hidden = false; resize(); toMenu(); }
+function leaveDesk() { setState('attract'); AU.stop(); G.mode = 'none'; G.play = null; DESK.contacts.clear(); document.body.classList.remove('desk'); $('hud').hidden = true; resize(); renderSongList(); }
+
+/* ================= render loop ================= */
+function updateCells() {
+  const cs = contactsList();
+  for (let i = 0; i < CELLS; i++) {
+    const x0 = -PF.W / 2 + i * PF.cw, x1 = x0 + PF.cw, on = cs.some((c) => c.x + c.half > x0 && c.x - c.half < x1), m = PF.cells[i].material;
+    m.opacity += ((on ? 0.5 : 0.06) - m.opacity) * 0.35;
+  }
+}
+function updateDots() {
+  let k = 0;
+  for (const hs of [HANDS.left, HANDS.right]) for (let i = 0; i < 5; i++, k++) {
+    const d = DOTS[k]; d.visible = G.mode === 'xr' && S.showTips && hs.tracked;
+    if (d.visible) { d.position.copy(hs.tips[i]); d.material.color.set(hs.pr[i].contact && G.state !== 'calib' ? 0x3ee6c4 : 0xffffff); }
+  }
+}
+function updateVisuals(perf) {
+  const st = G.state, now = performance.now();
+  PF.g.visible = st !== 'calib'; CP.mesh.visible = st === 'calib';
+  PF.board.mesh.visible = st === 'menu' || st === 'result' || st === 'offset';
+  PF.top.mesh.visible = PF.combo.mesh.visible = st === 'play' || st === 'attract';
+  if (PF.board.mesh.visible) drawBoard();
+  if (st === 'calib') drawCalibPanel();
+  if (st !== 'offset') PF.pulse.material.opacity = 0;
+  for (const t of PF.tiles) if (t.p.mesh.visible) { const hl = now - t.flash < 180 ? 1 : 0; drawTile(t, hl); }
+  updateCells(); updateFx(now); updateDots();
+  PF.glow.material.opacity = 0.18 + 0.14 * Math.max(0, 1 - (now - lastHitAt) / 200);
+}
+function loop(stamp, frame) {
+  // frame stamps should share performance.now()'s clock; fall back to it if a browser uses another clock
+  const time = Math.abs(stamp - performance.now()) < 500 ? stamp : performance.now();
+  try {
+    if (G.mode === 'xr' && frame) {
+      const ref = renderer.xr.getReferenceSpace();
+      readHands(frame, ref);
+      const vp = frame.getViewerPose(ref);
+      if (vp) { const p = vp.transform.position, o = vp.transform.orientation; HEAD.pos.set(p.x, p.y, p.z); HEAD.quat.set(o.x, o.y, o.z, o.w); }
+      if (G.state === 'calib') updateCalib(time); else feedHands(time / 1000);
+    }
+    if (G.state === 'play' && G.play) updatePlay(time);
+    else if (G.state === 'offset' && G.offs) updateOffset(time);
+    else if (G.state === 'attract') updateAttract(time);
+    updateVisuals(time);
+  } catch (err) { console.error(err); }
+  renderer.render(scene, camera);
+}
+function placeDeskCamera() {
+  const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect), half = Math.max(PF ? PF.W : 0.64, 0.56) / 2 + 0.14;
+  const dir = new THREE.Vector3(0, 0.47, 1.15), base = dir.length(), dist = Math.max(base, (half / Math.tan(hf)) * 1.08);
+  const target = new THREE.Vector3(0, 0.25, -0.25);
+  camera.position.copy(target).addScaledVector(dir.normalize(), dist); camera.lookAt(target);
+}
+function resize() {
+  if (!renderer || renderer.xr.isPresenting) return;
+  const st = $('stage'), w = Math.max(1, st.clientWidth), h = Math.max(1, st.clientHeight);
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); placeDeskCamera();
+}
+function initGL() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.xr.enabled = true;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x120b07);
+  camera = new THREE.PerspectiveCamera(50, 1.6, 0.01, 20);
+  root = new THREE.Group(); scene.add(root);
+  deskMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), new THREE.MeshBasicMaterial({ map: woodTex() }));
+  deskMesh.rotation.x = -Math.PI / 2; deskMesh.position.set(0, -0.002, -0.2); scene.add(deskMesh);
+  makeGradeTex(); buildField();
+  CP = makePanel(0.46, 0.22, 1300); CP.mesh.visible = false; CP.mesh.renderOrder = 10; scene.add(CP.mesh);
+  const dg = new THREE.SphereGeometry(0.0055, 12, 8);
+  for (let i = 0; i < 10; i++) { const d = new THREE.Mesh(dg, mat(0xffffff, 0.9)); d.visible = false; scene.add(d); DOTS.push(d); }
+  const ro = new ResizeObserver(() => resize()); ro.observe($('stage'));
+  resize();
+  renderer.setAnimationLoop(loop);
+}
+
+/* ================= page UI ================= */
+const SETS = [
+  { k: 'speed', l: 'ノーツの速さ', min: 1, max: 10, step: 0.5, f: (v) => v.toFixed(1) },
+  { k: 'judgeMs', l: '判定タイミング', min: -200, max: 300, step: 1, f: fmtMs, n: '＋にすると、遅めにたたいてもちょうどになるよ。MRの中の「タイミング自動調整」でも合わせられるよ。' },
+  { k: 'visualMs', l: '表示タイミング', min: -150, max: 150, step: 1, f: fmtMs, n: '＋にすると、ノーツが判定ラインに届くのが遅れて見えるよ。' },
+  { k: 'strict', l: '判定のきびしさ', opts: STRICT },
+  { k: 'widthCm', l: 'プレイエリアの幅', min: 40, max: 100, step: 2, f: (v) => v + 'cm' },
+  { k: 'volume', l: '音量', min: 0, max: 1, step: 0.05, f: (v) => Math.round(v * 100) + '%' },
+  { k: 'hitSound', l: 'たたいたときに音を鳴らす', check: true },
+  { k: 'showTips', l: '指先に点を表示する（MR）', check: true },
+];
+function setHTML(s) {
+  if (s.check) return `<label class="chk"><input type="checkbox" id="s_${s.k}" data-k="${s.k}"${S[s.k] ? ' checked' : ''}>${s.l}</label>`;
+  if (s.opts) return `<label class="row"><span>${s.l}</span><select id="s_${s.k}" data-k="${s.k}">${s.opts.map((o, i) => `<option value="${i}"${i === S[s.k] ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
+  return `<label class="row"><span>${s.l}<output id="o_${s.k}">${s.f(S[s.k])}</output></span><input type="range" id="s_${s.k}" data-k="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${S[s.k]}"></label>${s.n ? `<p class="note">${s.n}</p>` : ''}`;
+}
+function onSetInput(e) {
+  const el = e.target, k = el.dataset && el.dataset.k; if (!k) return;
+  const def = SETS.find((s) => s.k === k);
+  S[k] = def.check ? el.checked : +el.value; saveS();
+  if (def.f) $('o_' + k).textContent = def.f(S[k]);
+  if (k === 'widthCm' && G.mode === 'none') { if (G.attract) { releaseAll(G.attract); G.attract = null; } buildField(); setState('attract'); placeDeskCamera(); }
+  if (k === 'volume' && AU.master) AU.master.gain.value = S.volume;
+}
+function syncSettingsUI() {
+  for (const s of SETS) {
+    const el = $('s_' + s.k); if (!el) continue;
+    if (s.check) el.checked = !!S[s.k]; else el.value = S[s.k];
+    if (s.f) $('o_' + s.k).textContent = s.f(S[s.k]);
+  }
+}
+function renderSongList() {
+  $('songs').innerHTML = G.songs.map((s, i) => {
+    const b = s.best[S.diff], st = s.status === 'ready' ? (b ? `ベスト ${fmtScore(b)}` : '未プレイ') : s.status === 'error' ? '準備に失敗' : '準備中…';
+    return `<button type="button" class="song${i === S.song ? ' on' : ''}" data-i="${i}" aria-pressed="${i === S.song}"><b>${esc(s.title)}</b><em>${esc(st)}</em><span>${esc(s.sub)}</span></button>`;
+  }).join('') || '<p class="note">曲を準備中…</p>';
+}
+function refreshUI() {
+  curSong(); renderSongList();
+  document.querySelectorAll('#diffs button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === S.diff)));
+  syncSettingsUI();
+}
+async function onAudioFile(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const msg = $('fileMsg'); msg.textContent = `「${f.name}」を読み込み中…`;
+  try {
+    const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await f.arrayBuffer());
+    const an = await analyzeAudio(buf, async (s) => { msg.textContent = s; await sleep0(); });
+    const tempo = estimateTempo(an.on, an.fps), charts = autoCharts(an, tempo, hashStr(f.name));
+    const id = 'user.' + hashStr(f.name + '|' + buf.duration.toFixed(2));
+    const song = { id, title: f.name.replace(/\.[^.]+$/, ''), sub: `BPM ${tempo.bpm.toFixed(1)}・自動譜面`, bpm: tempo.bpm, charts, buffer: buf, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) };
+    G.songs.push(song); S.song = G.songs.length - 1; saveS(); refreshUI();
+    msg.textContent = `「${song.title}」を追加したよ！ BPMは ${tempo.bpm.toFixed(1)} くらい。ノーツ数は ${charts.map((c, i) => `${DIFFS[i]} ${c.length}`).join('／')}`;
+  } catch (err) { console.error(err); msg.textContent = `読み込めなかったよ…（${err && err.message ? err.message : err}）`; }
+  e.target.value = '';
+}
+async function onChartFile(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const msg = $('fileMsg');
+  try {
+    const obj = JSON.parse(await f.text()), s = curSong(); if (!s) throw new Error('曲がまだないよ');
+    s.charts = parseChartJSON(obj, s.bpm); if (obj.title) s.title = String(obj.title); s.sub = s.sub.replace(/・.*$/, '・譜面ファイル');
+    refreshUI(); msg.textContent = `「${s.title}」の譜面を差し替えたよ！`;
+  } catch (err) { msg.textContent = `譜面ファイルを読めなかったよ…（${err.message}）`; }
+  e.target.value = '';
+}
+function buildUI() {
+  $('diffs').innerHTML = DIFFS.map((d, i) => `<button type="button" data-d="${i}" style="--dc:${DIFF_COL[i]}" aria-pressed="${i === S.diff}">${d}</button>`).join('');
+  $('diffs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.diff = +b.dataset.d; saveS(); refreshUI(); });
+  $('songs').addEventListener('click', (e) => { const b = e.target.closest('button.song'); if (!b) return; S.song = +b.dataset.i; saveS(); refreshUI(); });
+  $('sets').innerHTML = SETS.map(setHTML).join('');
+  $('sets').addEventListener('input', onSetInput); $('sets').addEventListener('change', onSetInput);
+  $('btnXR').addEventListener('click', enterXR);
+  $('btnDesk').addEventListener('click', enterDesk);
+  $('btnBack').addEventListener('click', leaveDesk);
+  $('fAudio').addEventListener('change', onAudioFile);
+  $('fChart').addEventListener('change', onChartFile);
+  addEventListener('keydown', onKeyDown); addEventListener('keyup', onKeyUp);
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', onPtrDown); cv.addEventListener('pointermove', onPtrMove);
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, onPtrUp);
+}
+async function prepareBuiltins() {
+  for (const def of SONG_DEFS) {
+    const comp = compose(def);
+    G.songs.push({ id: def.id, title: def.title, sub: `BPM ${def.bpm}・内蔵曲`, bpm: def.bpm, comp, def, charts: chartsFromComp(comp, def), buffer: null, status: 'gen', builtin: true, best: [0, 1, 2].map((d) => store.get(`best.${def.id}.${d}`, 0)) });
+  }
+  refreshUI();
+  if (G.state === 'attract') setupAttract();
+  for (const s of G.songs.filter((x) => x.builtin)) {
+    try { s.buffer = await synthSong(s.comp, s.def); s.status = 'ready'; } catch (err) { console.error(err); s.status = 'error'; }
+    renderSongList();
+  }
+}
+const CANVAS_TEXT = TILES.map((t) => t[3]).join('') + '机の高さを測るよ両手を机にぺたっと置いて2秒キープしてねコントローラーを置いて、手を見せてね指先を机にそろえて平らにそのまま動かさないでね…曲BPMノーツベストまだなしはやさタイミング判定やさしいふつうきびしい机の上のボタンをたたいて操作してね最大コンボのずれぴったりおそめはやめピッ音に合わせて回検出したタップ自動調整準備中失敗にしたよ！一回終了デモ0123456789+-ms／/、。（）COMBOEASYNORMALHARDPERFECTGREATGOODMISSALLFULLSABCD更新FirstTapNeonRunner';
+function refreshCanvasText() { makeGradeTex(); for (const t of PF.tiles) { t.p.key = null; drawTile(t, 0); } for (const p of [PF.board, PF.top, PF.combo, CP]) p.key = null; }
+
+initGL();
+buildUI();
+checkXR().then((ok) => { $('btnXR').disabled = !ok; });
+prepareBuiltins();
+if (document.fonts && document.fonts.load) Promise.all(['700', '800'].map((wt) => document.fonts.load(`${wt} 40px "M PLUS Rounded 1c"`, CANVAS_TEXT))).then(refreshCanvasText).catch(() => {});
+window.__tb = { stopLoop: () => renderer.setAnimationLoop(null), startLoop: () => renderer.setAnimationLoop(loop), G, S, AU, HANDS, root, TAPP, getPF: () => PF, getCamera: () => camera, stepProbe, stepPalm, setTapSink: (f) => { tapSink = f; }, compose, chartsFromComp, synthSong, analyzeAudio, estimateTempo, autoCharts, parseChartJSON, finalize, SONG_DEFS, startPlay, startOffsetCalib, pressTile, setState, enterDesk, leaveDesk, toMenu };
+</script>
+</body>
+</html>
