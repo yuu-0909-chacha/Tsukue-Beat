@@ -1,0 +1,22 @@
+{
+ "format": "tsukuebeat-songs",
+ "version": 1,
+ "songs": [
+  {
+   "title": "狂喜蘭舞",
+   "audio": "kyoki.mp3",
+   "chart": "kyoki.json",
+   "artist": "LeaF"
+  },
+  {
+   "title": "GOODRAGE",
+   "audio": "goodrage.mp3",
+   "chart": "goodrage.json"
+  },
+  {
+   "title": "Dance with Silence",
+   "audio": "dws.mp3",
+   "chart": "dws.json"
+  }
+ ]
+}

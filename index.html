@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ツクエビート</title>
-<meta name="claude:search" content="机をたたいて遊ぶMRの音ゲー。Quest 3のパススルーとハンドトラッキングで、机の奥に浮かぶ斜めの板を流れ落ちてくるノーツに合わせて本物の机をたたく。チュウニズムのような縦に流れるリズムゲームで、内蔵曲はその場で合成され、自分の曲から譜面を自動生成することもできる。PCやスマホではキーボードやタッチで試せる。">
+<meta name="claude:search" content="机をたたいて遊ぶMRの音ゲー。Quest 3のパススルーとハンドトラッキングで、机の奥に浮かぶ斜めの板を流れ落ちてくるノーツに合わせて本物の机をたたく。チュウニズムのような縦に流れるリズムゲームで、内蔵曲はその場で合成され、自分の曲から譜面を自動生成したり、PCの譜面エディターで作ったりできる。むずかしさはEASYからMASTERまでの4段階で、songsフォルダに置いた曲パックも曲リストに並ぶ。PCやスマホではキーボードやタッチで試せる。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
@@ -121,7 +121,8 @@ pre{background:#120b07;border-radius:12px;padding:14px;overflow-x:auto;font-size
     </ol>
     <details>
       <summary>譜面ファイル（JSON）の書き方</summary>
-      <p class="note">lane は左から0〜15、w は幅（1〜16）。b は拍（offset秒から数える）で、秒で書きたいときは b のかわりに t を使ってね。hold は len（拍）か end（秒）で長さを決めるよ。選んでる曲の譜面が、読み込んだファイルに差し替わるよ。エディターで書き出したファイルもそのまま読み込めて、曲データ入りなら1ファイルで曲ごと追加されるよ。</p>
+      <p class="note">lane は左から0〜15、w は幅（1〜16）。b は拍（offset秒から数える）で、秒で書きたいときは b のかわりに t を使ってね。hold は len（拍）か end（秒）で長さを決めるよ。選んでる曲の譜面が、読み込んだファイルに差し替わるよ。エディターで書き出したファイルもそのまま読み込めて、曲データ入りなら1ファイルで曲ごと追加されるよ。むずかしさごとに分けるときは "notes" のかわりに "charts": { "EASY": [...], "NORMAL": [...], "HARD": [...], "MASTER": [...] } と書いてね。</p>
+      <p class="note">ページと同じ場所に <code>songs/songs.json</code> を置くと、そこに書いた曲が最初から曲リストに並ぶよ（GitHub Pages 向け）。中身は <code>{"songs":[{"title":"曲名","audio":"曲.mp3","chart":"譜面.json"}]}</code> で、ファイルは songs フォルダに入れてね。</p>
 <pre>{
   "title": "曲名",
   "bpm": 120,
@@ -219,11 +220,12 @@ const store = {
 
 /* ================= settings & constants ================= */
 const S = Object.assign({ speed: 4, judgeMs: 0, visualMs: 0, strict: 1, widthCm: 64, scale: 1, offX: 0, offZ: 0, yaw: 0, hitSound: false, showTips: true, volume: 0.8, diff: 1, song: 0 }, store.get('settings', {}));
-const saveS = () => store.set('settings', S);
+const saveS = () => { try { const cs = G.songs[S.song]; if (cs) S.songId = cs.id; } catch (e) { /* before the song list exists */ } store.set('settings', S); };
 
 const CELLS = 16;
-const DIFFS = ['EASY', 'NORMAL', 'HARD'];
-const DIFF_COL = ['#5ee08a', '#ffd23f', '#ff4f7b'];
+const DIFFS = ['EASY', 'NORMAL', 'HARD', 'MASTER'];
+const DIFF_COL = ['#5ee08a', '#ffd23f', '#ff4f7b', '#b77bff'];
+const bestOf = (id) => DIFFS.map((_, d) => store.get(`best.${id}.${d}`, 0));
 const STRICT = ['やさしい', 'ふつう', 'きびしい'];
 const WIN = [{ p: 0.065, g: 0.11, ok: 0.16 }, { p: 0.05, g: 0.09, ok: 0.14 }, { p: 0.035, g: 0.07, ok: 0.11 }];
 const AIRW = { early: 0.14, late: 0.3, pE: 0.08, pL: 0.22 };
@@ -495,7 +497,7 @@ function chartsFromComp(comp, def) {
   const spb = 60 / def.bpm, T = (b) => SONG_PAD + b * spb, leads = comp.ev.lead;
   const lo = Math.min(...leads.map((e) => e.m)), hi = Math.max(...leads.map((e) => e.m));
   const px = (m, w) => laneAt(0.1 + (0.8 * (m - lo)) / Math.max(1, hi - lo), w);
-  const out = [[], [], []];
+  const out = DIFFS.map(() => []);
   const add = (d, b, type, lane, w, endB) => { const n = { t: T(b), type, lane, w }; if (type === 'hold') n.end = T(endB); out[d].push(n); };
   for (const s of comp.secs) {
     const b0 = s.start * 4, nb = s.bars * 4; let side = 0; const alt = () => (side ^= 1);
@@ -537,7 +539,19 @@ function chartsFromComp(comp, def) {
       if (s.name === 'chorus') { add(2, b0, 'air', 4, 8); add(2, b0 + nb - 1, 'air', 4, 8); }
     }
   }
+  out[3] = masterFrom(out[2], spb);
   return out.map((c) => finalize(c));
+}
+// MASTER for the built-in songs: HARD plus a note between beats on the other side, so both hands keep moving
+function masterFrom(hard, spb) {
+  const src = hard.filter((n) => n.type !== 'air').sort((a, b) => a.t - b.t), out = hard.map((n) => ({ ...n }));
+  for (let i = 0; i + 1 < src.length; i++) {
+    const a = src[i], b = src[i + 1], gap = b.t - a.t;
+    if (a.type === 'hold' || gap < spb * 0.9 || gap > spb * 2.1) continue;
+    const w = 3, lane = a.lane + a.w / 2 < CELLS / 2 ? 9 + (i % 4) : 1 + (i % 4);
+    out.push({ t: a.t + gap / 2, type: 'tap', lane: Math.min(CELLS - w, lane), w });
+  }
+  return out;
 }
 
 /* ================= your own song → chart ================= */
@@ -585,7 +599,7 @@ function autoCharts(an, tempo, seed) {
   const { on, flux, fps, dur } = an, F = on.length, spb = 60 / tempo.bpm, t0 = tempo.ph / fps, r = rng(seed);
   const near = (t) => { const c = Math.round(t * fps); let m = 0; for (let i = c - 3; i <= c + 3; i++) if (i >= 0 && i < F && on[i] > m) m = on[i]; return m; };
   const band = (t) => { const c = Math.round(t * fps); let a = 0, b = 0, h = 0; for (let i = c - 2; i <= c + 2; i++) if (i >= 0 && i < F) { a += flux[0][i]; b += flux[1][i]; h += flux[2][i]; } return (h - a) / (a + b + h + 1e-9); };
-  const SUB = [1, 2, 4], RATE = [1.1, 2.1, 3.4], WID = [6, 4, 3];
+  const SUB = [1, 2, 4, 4], RATE = [1.1, 2.1, 3.4, 5.2], WID = [6, 4, 3, 3];
   return SUB.map((sub, d) => {
     const st = spb / sub, pts = [];
     for (let k = Math.ceil((1.2 - t0) / st); ; k++) { const t = t0 + k * st; if (t > dur - 1) break; const pos = ((k % sub) + sub) % sub, s = near(t); pts.push({ t, s, sc: s * (pos === 0 ? 1.3 : pos * 2 === sub ? 1.05 : 0.85) }); }
@@ -593,7 +607,7 @@ function autoCharts(an, tempo, seed) {
     const notes = []; let lastSide = 1, prevT = -9;
     for (const p of pts) {
       if (!(p.sc > thr && p.s > 0)) continue;
-      const w = d === 2 && r() < 0.3 ? 5 : WID[d];
+      const w = d >= 2 && r() < 0.3 ? 5 : WID[d];
       let xn = 0.5 + 0.5 * band(p.t) + (r() - 0.5) * 0.4;
       if (p.t - prevT < 0.3) xn = lastSide ? 0.1 + r() * 0.3 : 0.6 + r() * 0.3;
       const lane = laneAt(clamp(xn, 0.06, 0.94), w);
@@ -616,7 +630,7 @@ function parseChartJSON(obj, bpm0) {
     return o;
   };
   const tidy = (arr) => arr.map(conv).sort((a, b) => a.t - b.t);
-  if (Array.isArray(obj.notes)) { const c = tidy(obj.notes); return [c, c, c]; }
+  if (Array.isArray(obj.notes)) { const c = tidy(obj.notes); return DIFFS.map(() => c.map((n) => ({ ...n }))); }
   if (obj.charts) return DIFFS.map((d) => tidy(obj.charts[d] || obj.charts[d.toLowerCase()] || []));
   throw new Error('"notes" が見つからないよ');
 }
@@ -849,7 +863,7 @@ function drawBoard() {
       T(s ? s.title : '曲がないよ', h * 0.23, h * 0.1);
       pill(c, w / 2, h * 0.37, DIFFS[S.diff], DIFF_COL[S.diff], h * 0.058);
       const ready = s && s.status === 'ready', best = s && s.best[S.diff];
-      T(!s ? '' : s.status === 'error' ? '曲の準備に失敗しちゃった' : !ready ? '曲を準備中…ちょっと待ってね' : `ノーツ ${s.charts[S.diff].length}　ベスト ${best ? fmtScore(best) + ' ' + rankOf(best) : 'まだなし'}`, h * 0.5, h * 0.052, '#f7efe4', 700);
+      T(!s ? '' : s.status === 'error' ? '曲の準備に失敗しちゃった' : s.status === 'loading' || s.status === 'lazy' ? '曲を読み込み中…ちょっと待ってね' : !ready ? '曲を準備中…ちょっと待ってね' : `ノーツ ${s.charts[S.diff].length}　ベスト ${best ? fmtScore(best) + ' ' + rankOf(best) : 'まだなし'}`, h * 0.5, h * 0.052, '#f7efe4', 700);
       T(`はやさ ${S.speed.toFixed(1)}　タイミング ${fmtMs(S.judgeMs)}　判定 ${STRICT[S.strict]}`, h * 0.62, h * 0.045, '#cdb8a0', 700);
       T(G.msg || '手前のボタンを、人差し指か中指でたたいてね', h * 0.85, h * 0.045, G.msg ? '#ffd23f' : '#cdb8a0', 700);
     } else if (st === 'result' && R) {
@@ -1023,7 +1037,8 @@ function setState(s) {
 function toMenu(keepMsg) { if (!keepMsg) G.msg = ''; setState('menu'); }
 function startPlay(from = 0) {
   const s = curSong();
-  if (!s || s.status !== 'ready' || !s.buffer) { G.msg = s && s.status === 'error' ? 'この曲は準備に失敗しちゃった' : '曲を準備中だよ。ちょっと待ってね'; return; }
+  if (s && s.pack && !s.buffer) ensureSongAudio(s);
+  if (!s || s.status !== 'ready' || !s.buffer) { G.msg = s && s.status === 'error' ? 'この曲は準備に失敗しちゃった' : s && s.pack ? '曲を読み込み中だよ。ちょっと待ってね' : '曲を準備中だよ。ちょっと待ってね'; return; }
   const chart = s.charts[S.diff];
   if (!chart || !chart.length) { G.msg = 'このむずかしさの譜面がないよ'; return; }
   const notes = chart.filter((n) => n.t >= from + 0.3).map((n) => ({ ...n, judged: false, grade: -1, obj: null, held: 0, tot: 0, isHeld: false, bodyDone: n.type !== 'hold' }));
@@ -1045,18 +1060,26 @@ function judgeNote(n, g, d) { n.judged = true; n.grade = g; addJudge(g, noteCX(n
 function judgeTap(ev) {
   const P = G.play; if (!P || ev.fz < -0.35 || ev.fz > 0.25) return;
   const tj = songT(ev.perf) - S.judgeMs / 1000, w = WIN[S.strict];
+  // fingers of one hand landing together (a slap, a wide note) count as one moment; a finger that lands a bit later on
+  // another note is a new tap (fast alternating fingers can come closer than 70 ms when the timing wobbles)
   let b = P.bursts[ev.key]; if (!b || ev.perf - b.perf > 70) b = P.bursts[ev.key] = { perf: ev.perf, tj, anchor: null };
-  const t0 = b.tj, x0 = ev.fx - ev.fhalf, x1 = ev.fx + ev.fhalf;
-  let best = null, bd = 1e9;
-  for (let k = P.mi; k < P.notes.length; k++) {
-    const n = P.notes[k]; if (n.t - t0 > w.ok) break;
-    if (n.judged || n.type === 'air') continue;
-    const d = Math.abs(t0 - n.t); if (d > w.ok) continue;
-    const nx0 = -PF.W / 2 + n.lane * PF.cw - 0.008, nx1 = -PF.W / 2 + (n.lane + n.w) * PF.cw + 0.008;
-    if (x1 < nx0 || x0 > nx1) continue;
-    if (b.anchor !== null && Math.abs(n.t - b.anchor) > 0.035) continue;
-    if (d < bd) { bd = d; best = n; }
-  }
+  const x0 = ev.fx - ev.fhalf, x1 = ev.fx + ev.fhalf;
+  const pick = (t0, anchor) => {
+    let best = null, bd = 1e9;
+    for (let k = P.mi; k < P.notes.length; k++) {
+      const n = P.notes[k]; if (n.t - t0 > w.ok) break;
+      if (n.judged || n.type === 'air') continue;
+      const d = Math.abs(t0 - n.t); if (d > w.ok) continue;
+      const nx0 = -PF.W / 2 + n.lane * PF.cw - 0.008, nx1 = -PF.W / 2 + (n.lane + n.w) * PF.cw + 0.008;
+      if (x1 < nx0 || x0 > nx1) continue;
+      if (anchor !== null && Math.abs(n.t - anchor) > 0.035) continue;
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  };
+  let best = pick(b.tj, b.anchor);
+  if (!best && b.anchor !== null && ev.perf - b.perf >= 45) { b = P.bursts[ev.key] = { perf: ev.perf, tj, anchor: null }; best = pick(tj, null); }
+  const t0 = b.tj;
   if (!best) return;
   if (b.anchor === null) b.anchor = best.t;
   const d = t0 - best.t, a = Math.abs(d);
@@ -1183,7 +1206,7 @@ function pressTile(t) {
   switch (t.id) {
     case 'prev': selectSong(-1); break;
     case 'next': selectSong(1); break;
-    case 'diff': S.diff = (S.diff + 1) % 3; saveS(); refreshUI(); break;
+    case 'diff': S.diff = (S.diff + 1) % DIFFS.length; saveS(); refreshUI(); break;
     case 'start': startPlay(0); break;
     case 'retry': startPlay(G.play ? G.play.from : 0); break;
     case 'adjust': setState('adjust'); break;
@@ -1242,7 +1265,7 @@ function onKeyDown(e) {
     if (e.code === 'Enter') startPlay(st === 'result' && G.play ? G.play.from : 0);
     else if (e.code === 'ArrowLeft' && st === 'menu') selectSong(-1);
     else if (e.code === 'ArrowRight' && st === 'menu') selectSong(1);
-    else if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && st === 'menu') { S.diff = (S.diff + (e.code === 'ArrowUp' ? 2 : 1)) % 3; saveS(); refreshUI(); }
+    else if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && st === 'menu') { S.diff = (S.diff + (e.code === 'ArrowUp' ? DIFFS.length - 1 : 1)) % DIFFS.length; saveS(); refreshUI(); }
     else return;
     e.preventDefault();
   }
@@ -1430,12 +1453,13 @@ function syncSettingsUI() {
 }
 function renderSongList() {
   $('songs').innerHTML = G.songs.map((s, i) => {
-    const b = s.best[S.diff], st = s.status === 'ready' ? (b ? `ベスト ${fmtScore(b)}` : '未プレイ') : s.status === 'error' ? '準備に失敗' : '準備中…';
+    const b = s.best[S.diff], st = s.status === 'ready' || s.status === 'lazy' ? (b ? `ベスト ${fmtScore(b)}` : '未プレイ') : s.status === 'error' ? '準備に失敗' : s.status === 'loading' ? '読み込み中…' : '準備中…';
     return `<button type="button" class="song${i === S.song ? ' on' : ''}" data-i="${i}" aria-pressed="${i === S.song}"><b>${esc(s.title)}</b><em>${esc(st)}</em><span>${esc(s.sub)}</span></button>`;
   }).join('') || '<p class="note">曲を準備中…</p>';
 }
 function refreshUI() {
-  curSong(); renderSongList();
+  const cs = curSong(); if (cs && cs.pack && !cs.buffer) ensureSongAudio(cs);
+  renderSongList();
   document.querySelectorAll('#diffs button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === S.diff)));
   syncSettingsUI();
 }
@@ -1447,7 +1471,7 @@ async function loadAudioFile(f, say) {
   const tempo = estimateTempo(an.on, an.fps), id = 'user.' + hashStr(f.name + '|' + buf.duration.toFixed(2));
   let s = G.songs.find((x) => x.id === id);
   if (!s) {
-    s = { id, title: f.name.replace(/\.[^.]+$/, ''), bpm: tempo.bpm, offset: tempo.ph / an.fps, buffer: buf, file: f, an, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) };
+    s = { id, title: f.name.replace(/\.[^.]+$/, ''), bpm: tempo.bpm, offset: tempo.ph / an.fps, buffer: buf, file: f, an, status: 'ready', builtin: false, best: bestOf(id) };
     s.charts = autoCharts(an, tempo, hashStr(f.name));
     G.songs.push(s);
   } else Object.assign(s, { buffer: buf, file: f, an, status: 'ready' });
@@ -1456,11 +1480,14 @@ async function loadAudioFile(f, say) {
   S.song = G.songs.indexOf(s); saveS(); refreshUI();
   return { s, restored };
 }
-function saveChartFor(s) { store.set('chart.' + s.id, { title: s.title, bpm: s.bpm, offset: s.offset, charts: s.charts }); }
+function saveChartFor(s) { store.set('chart.' + s.id, { title: s.title, bpm: s.bpm, offset: s.offset, charts: s.charts, rev: s.pack ? s.pack.rev : undefined }); }
 function restoreChartFor(s) {
   const d = store.get('chart.' + s.id, null);
-  if (!d || !Array.isArray(d.charts) || d.charts.length !== 3) return false;
-  s.charts = d.charts.map((c) => (Array.isArray(c) ? c : [])); s.ownCharts = false;
+  if (!d || !Array.isArray(d.charts) || d.charts.length < 3) return false;
+  if (s.pack && d.rev !== s.pack.rev) return false;
+  const cs = d.charts.slice(0, DIFFS.length).map((c) => (Array.isArray(c) ? c : []));
+  while (cs.length < DIFFS.length) cs.push(s.charts && s.charts[cs.length] ? s.charts[cs.length] : []);
+  s.charts = cs; s.ownCharts = false;
   if (+d.bpm) s.bpm = +d.bpm; if (d.offset != null && isFinite(+d.offset)) s.offset = +d.offset;
   return true;
 }
@@ -1477,7 +1504,7 @@ async function importChartObj(obj) {
     const file = new File([u8], `${obj.title || 'song'}.${(mime.split('/')[1] || 'audio').replace('mpeg', 'mp3')}`, { type: mime });
     const id = String(obj.id || 'user.' + hashStr((obj.title || '') + '|' + buf.duration.toFixed(2)));
     s = G.songs.find((x) => x.id === id);
-    if (!s) { s = { id, title: String(obj.title || '読み込んだ曲'), bpm: +obj.bpm || 120, offset: 0, charts: [[], [], []], buffer: buf, file, status: 'ready', builtin: false, best: [0, 1, 2].map((d) => store.get(`best.${id}.${d}`, 0)) }; G.songs.push(s); }
+    if (!s) { s = { id, title: String(obj.title || '読み込んだ曲'), bpm: +obj.bpm || 120, offset: 0, charts: DIFFS.map(() => []), buffer: buf, file, status: 'ready', builtin: false, best: bestOf(id) }; G.songs.push(s); }
     else Object.assign(s, { buffer: buf, file, status: 'ready' });
   } else s = (obj.id && G.songs.find((x) => x.id === obj.id)) || curSong();
   if (!s) throw new Error('曲がまだないよ');
@@ -1526,10 +1553,55 @@ function buildUI() {
   cv.addEventListener('pointerdown', onPtrDown); cv.addEventListener('pointermove', onPtrMove);
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, onPtrUp);
 }
+/* ================= song pack: songs/songs.json next to the page (GitHub Pages etc.) ================= */
+const PACK_DIR = 'songs/';
+async function loadSongPack() {
+  let list;
+  try { const r = await fetch(PACK_DIR + 'songs.json', { cache: 'no-cache' }); if (!r.ok) return; list = await r.json(); } catch (e) { return; }
+  const entries = Array.isArray(list) ? list : list && Array.isArray(list.songs) ? list.songs : [];
+  let added = 0;
+  for (const e of entries) {
+    try {
+      if (!e || !e.chart || !e.audio) continue;
+      const r = await fetch(PACK_DIR + e.chart, { cache: 'no-cache' }); if (!r.ok) continue;
+      const obj = await r.json(), id = String(obj.id || 'pack.' + e.chart);
+      if (G.songs.some((x) => x.id === id)) continue;
+      const bpm = +obj.bpm || 120;
+      const s = { id, title: String(e.title || obj.title || e.chart), sub: '', bpm, offset: +obj.offset || 0, charts: parseChartJSON(obj, bpm), buffer: null, status: 'lazy', builtin: false, pack: { audio: PACK_DIR + e.audio, rev: String(obj.rev || '') }, best: bestOf(id) };
+      const restored = restoreChartFor(s);
+      s.sub = `BPM ${Math.round(bpm * 10) / 10}・${e.artist ? e.artist : '曲パック'}${restored ? '（編集した譜面）' : ''}`;
+      G.songs.push(s); added++;
+    } catch (err) { console.warn('song pack:', e && e.chart, err); }
+  }
+  if (!added) return;
+  // the last pick is remembered by id, so a song-pack song (it arrives a moment after start) is selected again after a reload
+  if (S.songId) { const i = G.songs.findIndex((x) => x.id === S.songId); if (i >= 0) S.song = i; }
+  refreshUI(); if (ED.open) edSyncSongs();
+  const titles = G.songs.map((x) => x.title).join('');
+  if (document.fonts && document.fonts.load) Promise.all(['700', '800'].map((wt) => document.fonts.load(`${wt} 40px "M PLUS Rounded 1c"`, titles))).then(refreshCanvasText).catch(() => {});
+}
+// pack songs are decoded only when picked (long songs are big in memory), and one at a time
+function ensureSongAudio(s) {
+  if (!s || !s.pack || s.buffer) return Promise.resolve(s);
+  if (s.loading) return s.loading;
+  s.status = 'loading';
+  s.loading = (async () => {
+    try {
+      const r = await fetch(s.pack.audio); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const buf = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(await r.arrayBuffer());
+      for (const o of G.songs) if (o !== s && o.pack && o.buffer && !(G.play && G.play.song === o && G.state === 'play') && !(ED.open && ED.song === o)) { o.buffer = null; o.an = null; o.status = 'lazy'; }
+      s.buffer = buf; s.status = 'ready';
+    } catch (err) { console.error('song pack audio:', err); s.status = 'error'; }
+    s.loading = null; renderSongList();
+    return s;
+  })();
+  renderSongList();
+  return s.loading;
+}
 async function prepareBuiltins() {
   for (const def of SONG_DEFS) {
     const comp = compose(def), gen = chartsFromComp(comp, def);
-    const s = { id: def.id, title: def.title, sub: `BPM ${def.bpm}・内蔵曲`, bpm: def.bpm, offset: SONG_PAD, comp, def, genCharts: gen, charts: gen.map((c) => c.map((n) => ({ ...n }))), buffer: null, status: 'gen', builtin: true, best: [0, 1, 2].map((d) => store.get(`best.${def.id}.${d}`, 0)) };
+    const s = { id: def.id, title: def.title, sub: `BPM ${def.bpm}・内蔵曲`, bpm: def.bpm, offset: SONG_PAD, comp, def, genCharts: gen, charts: gen.map((c) => c.map((n) => ({ ...n }))), buffer: null, status: 'gen', builtin: true, best: bestOf(def.id) };
     if (restoreChartFor(s)) s.sub = `BPM ${def.bpm}・内蔵曲（編集した譜面）`;
     G.songs.push(s);
   }
@@ -1559,7 +1631,8 @@ const r4 = (v) => Math.round(v * 10000) / 10000;
 async function openEditor() {
   ED.open = true; $('editor').hidden = false; document.body.classList.add('editing');
   edResize(); requestAnimationFrame(edFrame);
-  if (ED.song !== curSong()) await edSetSong(curSong()); else { edSyncSongs(); edSyncUI(); ED.dirty = true; }
+  const cs = curSong();
+  if (ED.song !== cs || (cs && cs.pack && (!cs.buffer || !cs.an))) await edSetSong(cs); else { edSyncSongs(); edSyncUI(); ED.dirty = true; }
 }
 function closeEditor() { edStop(); ED.open = false; $('editor').hidden = true; document.body.classList.remove('editing'); refreshUI(); }
 async function edSetSong(s) {
@@ -1568,6 +1641,7 @@ async function edSetSong(s) {
   if (!s.ownCharts) { s.charts = s.charts.map((c) => c.map((n) => ({ ...n }))); s.ownCharts = true; } // each difficulty gets its own array
   if (s.offset == null) s.offset = 0;
   S.song = G.songs.indexOf(s); saveS(); edSyncSongs(); edSyncUI();
+  if (s.pack && !s.buffer) { edMsg('曲を読み込み中…'); await ensureSongAudio(s); if (ED.song !== s) return; edMsg(''); ED.dirty = true; }
   if (s.buffer && !s.an) { edMsg('波形を準備中…'); await sleep0(); s.an = await analyzeAudio(s.buffer); edMsg(''); ED.dirty = true; }
 }
 function edSyncSongs() { $('edSong').innerHTML = G.songs.map((x, i) => `<option value="${i}"${x === ED.song ? ' selected' : ''}>${esc(x.title)}</option>`).join(''); }
@@ -1847,15 +1921,15 @@ function edInit() {
   const edRO = new ResizeObserver(edResize); edRO.observe($('edWrap'));
 }
 
-const CANVAS_TEXT = TILES.map((t) => t[3]).join('') + '位置と大きさ前後左右奥へ手前へ右に左に回す向き決まったらOK動かしてね人差し指か中指で途中から机の高さを測るよ両手を机にぺたっと置いて2秒キープしてねコントローラーを置いて、手を見せてね指先を机にそろえて平らにそのまま動かさないでね…曲BPMノーツベストまだなしはやさタイミング判定やさしいふつうきびしい机の上のボタンをたたいて操作してね最大コンボのずれぴったりおそめはやめピッ音に合わせて回検出したタップ自動調整準備中失敗にしたよ！一回終了デモ0123456789+-ms／/、。（）COMBOEASYNORMALHARDPERFECTGREATGOODMISSALLFULLSABCD更新FirstTapNeonRunner';
+const CANVAS_TEXT = TILES.map((t) => t[3]).join('') + '位置と大きさ前後左右奥へ手前へ右に左に回す向き決まったらOK動かしてね人差し指か中指で途中から机の高さを測るよ両手を机にぺたっと置いて2秒キープしてねコントローラーを置いて、手を見せてね指先を机にそろえて平らにそのまま動かさないでね…曲BPMノーツベストまだなしはやさタイミング判定やさしいふつうきびしい机の上のボタンをたたいて操作してね最大コンボのずれぴったりおそめはやめピッ音に合わせて回検出したタップ自動調整準備中読み込み失敗にしたよ！一回終了デモ0123456789+-ms／/、。（）COMBOEASYNORMALHARDMASTERPERFECTGREATGOODMISSALLFULLSABCD更新FirstTapNeonRunner';
 function refreshCanvasText() { makeGradeTex(); for (const t of PF.tiles) { t.p.key = null; drawTile(t, 0); } for (const p of [PF.board, PF.top, PF.combo, CP]) p.key = null; }
 
 initGL();
 buildUI();
 checkXR().then((ok) => { $('btnXR').disabled = !ok; });
-prepareBuiltins();
+prepareBuiltins().then(loadSongPack);
 if (document.fonts && document.fonts.load) Promise.all(['700', '800'].map((wt) => document.fonts.load(`${wt} 40px "M PLUS Rounded 1c"`, CANVAS_TEXT))).then(refreshCanvasText).catch(() => {});
-window.__tb = { ED, openEditor, closeEditor, edSetSong, toField, applyFieldTransform, placeDeskCamera, importChartObj, stopLoop: () => renderer.setAnimationLoop(null), startLoop: () => renderer.setAnimationLoop(loop), G, S, AU, HANDS, root, TAPP, getPF: () => PF, getCamera: () => camera, stepProbe, stepPalm, setTapSink: (f) => { tapSink = f; }, compose, chartsFromComp, synthSong, analyzeAudio, estimateTempo, autoCharts, parseChartJSON, finalize, SONG_DEFS, startPlay, startOffsetCalib, pressTile, setState, enterDesk, leaveDesk, toMenu };
+window.__tb = { ED, openEditor, closeEditor, edSetSong, toField, applyFieldTransform, placeDeskCamera, importChartObj, stopLoop: () => renderer.setAnimationLoop(null), startLoop: () => renderer.setAnimationLoop(loop), G, S, AU, HANDS, root, TAPP, getPF: () => PF, getCamera: () => camera, stepProbe, stepPalm, setTapSink: (f) => { tapSink = f; }, compose, chartsFromComp, synthSong, analyzeAudio, estimateTempo, autoCharts, parseChartJSON, finalize, SONG_DEFS, startPlay, startOffsetCalib, pressTile, setState, enterDesk, leaveDesk, toMenu, loadSongPack, ensureSongAudio, DIFFS };
 </script>
 </body>
 </html>
